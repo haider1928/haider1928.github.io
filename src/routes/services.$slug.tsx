@@ -48,7 +48,6 @@ function ServiceDetail() {
   return (
     <>
       <section className="relative overflow-hidden border-b border-border">
-        <div className="bg-hero absolute inset-0" />
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr] md:py-16">
           <div>
             <nav className="font-mono text-xs text-muted-foreground" aria-label="Breadcrumb">

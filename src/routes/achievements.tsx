@@ -73,7 +73,6 @@ function Block({
     <section className="mt-14 first:mt-0">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">{eyebrow}</p>
           <h2 className="mt-2 text-2xl font-bold">{title}</h2>
         </div>
         {action}

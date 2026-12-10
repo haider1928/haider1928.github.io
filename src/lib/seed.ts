@@ -52,6 +52,13 @@ export const seedSocials: SocialLink[] = [
 
 export const seedCategories: Category[] = [
   {
+    slug: "business-websites",
+    name: "Websites for your business",
+    description: "Ready-shaped websites for shops, cafés and professionals.",
+    icon: "store",
+    sort_order: 0,
+  },
+  {
     slug: "development",
     name: "Development",
     description: "Web apps and Python software built to last.",
@@ -98,7 +105,46 @@ const quote = (
   sort_order: i,
 });
 
+const business = (
+  slug: string,
+  category_slug: string,
+  name: string,
+  icon: string,
+  tagline: string,
+  includes: string[],
+  audience: string[],
+  sort_order: number,
+): Service => ({
+  slug,
+  category_slug,
+  name,
+  tagline,
+  summary: tagline,
+  description: `${tagline} Built to work well on phones, with a clear scope agreed before any work starts.`,
+  icon,
+  includes,
+  audience,
+  process: [
+    { title: "Talk", body: "You tell me about your business and what the site must do." },
+    { title: "Design", body: "You approve the look before it is built." },
+    { title: "Build", body: "Follow progress in your client account." },
+    { title: "Launch", body: "I put it online and show you how to run it." },
+  ],
+  purpose_keys: ["business"],
+  fiverr_url: FIVERR,
+  featured: sort_order < 13,
+  sort_order,
+  packages: [quote("Standard", tagline, "Scoped together", includes, 1)],
+  faqs: [],
+});
+
 export const seedServices: Service[] = [
+  business("coffee-shop-website", "business-websites", "Coffee Shop Website", "coffee", "Your menu, location and opening hours, looking as good as your coffee.", ["Menu you can update", "Map, hours and directions", "WhatsApp order button", "Photo gallery"], ["Cafés and coffee shops", "Bakeries and dessert shops"], 10),
+  business("restaurant-website", "business-websites", "Restaurant Website", "utensils", "Menu, reservations and delivery links in one place.", ["Digital menu with categories", "Table reservation requests", "Delivery and WhatsApp links", "QR code menu page"], ["Restaurants", "Cloud kitchens and food trucks"], 11),
+  business("ecommerce-store", "business-websites", "E-commerce Store", "cart", "Sell your products online with a catalogue, cart and order dashboard.", ["Product catalogue and search", "Cart and checkout", "Order management dashboard", "Cash on delivery and bank transfer options"], ["Clothing and craft brands", "Shops moving online from Instagram"], 12),
+  business("portfolio-website", "business-websites", "Portfolio Website", "user", "A personal site that shows your work and gets you contacted.", ["Project gallery", "About and contact pages", "Search engine basics"], ["Photographers and designers", "Students and freelancers"], 13),
+  business("booking-website", "business-websites", "Booking Website", "calendar", "Let customers request appointments without a phone call.", ["Service list and time requests", "Owner dashboard", "Email confirmations"], ["Clinics and salons", "Gyms, tutors and consultants"], 14),
+  business("ai-chatbot", "ai-automation", "AI Chat Assistant", "bot", "An assistant on your website that answers customer questions.", ["Trained on your business information", "Hand-off to WhatsApp or email", "Usage limits to control cost"], ["Shops and service businesses", "Teams answering the same questions daily"], 15),
   {
     slug: "web-development",
     category_slug: "development",
@@ -613,7 +659,7 @@ export const seedProjects: Project[] = [
     ],
     purpose_keys: ["business", "collaboration", "exploring"],
     repo_url: null,
-    live_url: null,
+    live_url: "https://skillbridge.haidermohsin.com/",
     featured: true,
     sort_order: 1,
   },
@@ -748,7 +794,7 @@ export const seedPurposes: Purpose[] = [
     label: "Just exploring",
     description: "Having a look around. No pressure at all.",
     icon: "compass",
-    next_step: "Curious how secure your own site is? Try a free quick security check.",
+    next_step: "Curious how secure your own site is? Have a look at the Security Scan.",
     next_step_href: "/services/security-scan",
     email_required: false,
     sort_order: 1,
@@ -856,7 +902,7 @@ export const seedPurposes: Purpose[] = [
     label: "Security check",
     description: "For your website, app or company.",
     icon: "shield",
-    next_step: "Want a free quick security check? Start with a Security Scan.",
+    next_step: "Start with a Security Scan. First-time clients get a reduced price.",
     next_step_href: "/services/security-scan",
     email_required: true,
     sort_order: 4,

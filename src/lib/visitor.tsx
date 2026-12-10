@@ -25,7 +25,6 @@ export function VisitorProvider({ children }: { children: ReactNode }) {
       const s = raw ? JSON.parse(raw) : {};
       setPurposeState(s.purpose ?? null);
       setAsked(Boolean(s.asked));
-      if (!s.asked) setTimeout(() => setDialogOpen(true), 1200);
     } catch {
       /* ignore */
     }

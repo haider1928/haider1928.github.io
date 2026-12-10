@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { contentQuery, githubReposQuery } from "@/lib/content";
 import { useVisitor } from "@/lib/visitor";
+import { Showcase } from "@/components/portal/Showcase";
 import { EmptyState, PageHeader, ProjectCard, statusLabel } from "@/components/site/cards";
 
 export const Route = createFileRoute("/projects/")({
@@ -38,6 +39,7 @@ function Projects() {
       <PageHeader eyebrow="Work" title="Projects">
         What I'm building right now, and what I've shared publicly.
       </PageHeader>
+      <Showcase />
       <div className="mx-auto max-w-6xl px-4 py-10">
         <div className="flex flex-wrap gap-2">
           {statuses.map((s) => (

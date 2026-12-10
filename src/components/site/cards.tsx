@@ -52,7 +52,7 @@ export function ServiceCard({
         <p className="mt-1.5 flex-1 text-sm text-muted-foreground">{service.tagline}</p>
       </Link>
       <div className="relative z-10 mt-5 flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-muted-foreground">{price}</span>
+        <span className="text-sm text-muted-foreground">{price}</span>
         <BuyButton name={service.name} price={price} fiverrUrl={service.fiverr_url} />
       </div>
     </div>
@@ -65,7 +65,6 @@ export function OfferCard({ offer, highlight }: { offer: Offer; highlight?: bool
     <div
       className={`surface relative flex flex-col overflow-hidden p-5 ${highlight ? "shadow-glow" : ""}`}
     >
-      <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
       <span className="inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
         <Tag className="h-3 w-3" /> {offer.badge}
       </span>
@@ -124,7 +123,6 @@ export function ProjectCard({
 }
 
 export function PageHeader({
-  eyebrow,
   title,
   children,
 }: {
@@ -134,10 +132,7 @@ export function PageHeader({
 }) {
   return (
     <section className="relative overflow-hidden border-b border-border">
-      <div className="bg-hero absolute inset-0" />
-      <div className="grid-bg absolute inset-0" />
       <div className="relative mx-auto max-w-6xl px-4 py-14 md:py-20">
-        <p className="eyebrow">{eyebrow}</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
         {children && <div className="mt-4 max-w-2xl text-muted-foreground">{children}</div>}
       </div>
@@ -148,7 +143,7 @@ export function PageHeader({
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="surface grid place-items-center px-6 py-14 text-center">
-      <p className="font-mono text-sm text-primary">// empty</p>
+      <p className="font-mono text-sm text-primary">Nothing here yet</p>
       <p className="mt-2 text-lg font-semibold">{title}</p>
       {children && <div className="mt-2 max-w-md text-sm text-muted-foreground">{children}</div>}
     </div>
