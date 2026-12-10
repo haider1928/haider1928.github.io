@@ -16,8 +16,6 @@ import { contentQuery } from "@/lib/content";
 import { VisitorProvider } from "@/lib/visitor";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { Assistant } from "@/components/portal/Assistant";
-import { WhatsAppButton } from "@/components/site/WhatsAppButton";
 import { PurposeDialog } from "@/components/site/PurposeDialog";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -174,8 +172,6 @@ function RootComponent() {
           <Outlet />
         </main>
         <SiteFooter />
-        <WhatsAppButton />
-        <Assistant />
         <PurposeDialog />
         <Toaster />
       </VisitorProvider>

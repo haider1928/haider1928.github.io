@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { contentQuery } from "@/lib/content";
+import { contentQuery, waLink } from "@/lib/content";
 import { Icon } from "./icons";
 
 export function SiteFooter() {
@@ -62,6 +62,21 @@ export function SiteFooter() {
                 {s.email}
               </a>
             </li>
+            {s.whatsapp_number && (
+              <li>
+                <a
+                  href={waLink(s.whatsapp_number, s.whatsapp_message || "Hi Haider!")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground"
+                >
+                  WhatsApp +
+                  {s.whatsapp_number
+                    .replace(/\D/g, "")
+                    .replace(/^(\d{2})(\d{3})(\d+)$/, "$1 $2 $3")}
+                </a>
+              </li>
+            )}
             <li>{s.location}</li>
             <li>
               <Link to="/privacy" className="hover:text-foreground">

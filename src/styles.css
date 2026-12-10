@@ -104,11 +104,24 @@
   }
 }
 
-h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
 
-@utility shadow-glow { box-shadow: 0 0 0 2px var(--primary); }
-@utility shadow-card { box-shadow: none; }
-@utility eyebrow { font-size: 0.875rem; font-weight: 600; color: var(--primary); }
+@utility shadow-glow {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+@utility shadow-card {
+  box-shadow: none;
+}
+@utility eyebrow {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary);
+}
 @utility surface {
   background-color: var(--card);
   border: 1px solid var(--border);
@@ -116,9 +129,195 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 }
 @utility lift {
   transition: border-color 0.18s ease;
-  &:hover { border-color: var(--primary); }
+  &:hover {
+    border-color: var(--primary);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion. One authored hero moment, scroll-linked rules that draw themselves,
+   and fast press/hover feedback. Only transform/opacity (plus one clip-path
+   reveal). Curves and durations come from these tokens.
+   --------------------------------------------------------------------------- */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.press {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+.hero-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+.hero-word {
+  display: inline-block;
+  animation: word-up 760ms var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
+}
+@keyframes word-up {
+  from {
+    transform: translateY(108%);
+  }
+}
+
+.hero-photo {
+  animation: photo-reveal 950ms var(--ease-in-out) 180ms backwards;
+}
+.hero-photo img {
+  animation: photo-settle 1300ms var(--ease-out) 180ms backwards;
+}
+@keyframes photo-reveal {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+@keyframes photo-settle {
+  from {
+    transform: scale(1.12);
+  }
+}
+
+.hero-follow {
+  animation: follow-in 620ms var(--ease-out) 520ms backwards;
+}
+@keyframes follow-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.ticker {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker 48s linear infinite;
+}
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.row {
+  position: relative;
+}
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--foreground);
+  transform-origin: left;
+}
+.row-title,
+.row-arrow {
+  transition:
+    transform 220ms var(--ease-out),
+    color 160ms ease;
+}
+
+.fill {
+  transform-origin: left;
+}
+
+@supports (animation-timeline: view()) {
+  .row::before {
+    animation: draw linear both;
+    animation-timeline: view();
+    animation-range: entry 10% entry 80%;
+  }
+  .fill {
+    animation: draw linear both;
+    animation-timeline: view();
+    animation-range: entry 20% entry 100%;
+  }
+  .drift {
+    animation: drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 70vh;
+  }
+  @keyframes draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes drift {
+    to {
+      transform: translateY(-24px);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover .row-title {
+    transform: translateX(8px);
+    color: var(--primary);
+  }
+  .row:hover .row-arrow {
+    transform: translateX(6px);
+  }
+  .nudge:hover .nudge-arrow {
+    transform: translateX(4px);
+  }
+}
+.nudge-arrow {
+  transition: transform 200ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .hero-word,
+  .hero-follow {
+    animation: fade-only 400ms ease backwards;
+  }
+  .hero-photo,
+  .hero-photo img,
+  .drift,
+  .row::before,
+  .fill {
+    animation: none;
+  }
+  .ticker {
+    mask-image: none;
+  }
+  .ticker-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
+  .ticker-track [aria-hidden="true"] {
+    display: none;
+  }
+  .press:active {
+    transform: none;
+  }
+  .row:hover .row-title,
+  .row:hover .row-arrow,
+  .nudge:hover .nudge-arrow {
+    transform: none;
+  }
+  @keyframes fade-only {
+    from {
+      opacity: 0;
+    }
+  }
 }

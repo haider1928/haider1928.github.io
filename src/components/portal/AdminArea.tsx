@@ -19,7 +19,9 @@ export function AdminArea({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<boolean | null>(null);
   const [tab, setTab] = useState("Requests");
   useEffect(() => {
-    getSupabase()!.rpc("is_admin").then(({ data }) => setAdmin(data === true));
+    getSupabase()!
+      .rpc("is_admin")
+      .then(({ data }) => setAdmin(data === true));
   }, []);
   if (admin === null) return <p className="p-8">Checking access…</p>;
   if (!admin)
@@ -89,7 +91,10 @@ function Projects() {
     const status = progress === 100 ? "completed" : progress > 0 ? "in_progress" : "planning";
     const row = { ...p, client_email: p.client_email.trim().toLowerCase(), progress, status };
     const { data, error } = await sb.from("client_projects").upsert(row).select().single();
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     setP(data as ClientProject);
     toast.success("Saved.");
     void load();
@@ -119,7 +124,10 @@ function Projects() {
   async function upload(file: File) {
     const path = `${crypto.randomUUID()}.${file.name.split(".").pop()}`;
     const { error } = await sb.storage.from("thumbnails").upload(path, file);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     set({ thumbnail_url: sb.storage.from("thumbnails").getPublicUrl(path).data.publicUrl });
   }
 
@@ -150,19 +158,73 @@ function Projects() {
           void save();
         }}
       >
-        <input className={input} placeholder="Project title" aria-label="Project title" required value={p.title} onChange={(e) => set({ title: e.target.value })} />
-        <input className={input} type="email" placeholder="Client email" aria-label="Client email" value={p.client_email} onChange={(e) => set({ client_email: e.target.value })} />
-        <textarea className={`${input} h-20 py-2`} placeholder="Short summary (public if shown on the site)" aria-label="Summary" value={p.summary} onChange={(e) => set({ summary: e.target.value })} />
-        <input className={input} type="url" placeholder="Demo link (optional)" aria-label="Demo link" value={p.demo_url ?? ""} onChange={(e) => set({ demo_url: e.target.value })} />
-        <input className={input} type="url" placeholder="Thumbnail URL, or upload below" aria-label="Thumbnail URL" value={p.thumbnail_url ?? ""} onChange={(e) => set({ thumbnail_url: e.target.value })} />
-        <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload thumbnail" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+        <input
+          className={input}
+          placeholder="Project title"
+          aria-label="Project title"
+          required
+          value={p.title}
+          onChange={(e) => set({ title: e.target.value })}
+        />
+        <input
+          className={input}
+          type="email"
+          placeholder="Client email"
+          aria-label="Client email"
+          value={p.client_email}
+          onChange={(e) => set({ client_email: e.target.value })}
+        />
+        <textarea
+          className={`${input} h-20 py-2`}
+          placeholder="Short summary (public if shown on the site)"
+          aria-label="Summary"
+          value={p.summary}
+          onChange={(e) => set({ summary: e.target.value })}
+        />
+        <input
+          className={input}
+          type="url"
+          placeholder="Demo link (optional)"
+          aria-label="Demo link"
+          value={p.demo_url ?? ""}
+          onChange={(e) => set({ demo_url: e.target.value })}
+        />
+        <input
+          className={input}
+          type="url"
+          placeholder="Thumbnail URL, or upload below"
+          aria-label="Thumbnail URL"
+          value={p.thumbnail_url ?? ""}
+          onChange={(e) => set({ thumbnail_url: e.target.value })}
+        />
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          aria-label="Upload thumbnail"
+          onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
+        />
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={p.show_public} onChange={(e) => set({ show_public: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={p.show_public}
+            onChange={(e) => set({ show_public: e.target.checked })}
+          />
           Show on home page and portfolio (ask your client first)
         </label>
-        <textarea className={`${input} h-24 py-2`} placeholder="Tell the AI what happened, e.g. 'Design approved, menu page built, payments not started'" aria-label="Progress update for the AI" value={update} onChange={(e) => setUpdate(e.target.value)} />
+        <textarea
+          className={`${input} h-24 py-2`}
+          placeholder="Tell the AI what happened, e.g. 'Design approved, menu page built, payments not started'"
+          aria-label="Progress update for the AI"
+          value={update}
+          onChange={(e) => setUpdate(e.target.value)}
+        />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} disabled={busy || !update || !p.title} onClick={() => void ai()}>
+          <button
+            type="button"
+            className={button}
+            disabled={busy || !update || !p.title}
+            onClick={() => void ai()}
+          >
             {busy ? "Working…" : "Update roadmap with AI"}
           </button>
           <button className={button}>Save project</button>
@@ -212,8 +274,24 @@ function ClientsOrders() {
         }}
       >
         <h2 className="text-lg font-bold">Create a client account</h2>
-        <input className={input} type="email" placeholder="Client email" aria-label="Client email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className={input} placeholder="Temporary password (8+ characters)" aria-label="Temporary password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          className={input}
+          type="email"
+          placeholder="Client email"
+          aria-label="Client email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <input
+          className={input}
+          placeholder="Temporary password (8+ characters)"
+          aria-label="Temporary password"
+          minLength={8}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
         <button className={button} disabled={busy}>
           Create account
         </button>
@@ -223,7 +301,10 @@ function ClientsOrders() {
         {!orders.length && <p className="mt-2 text-muted-foreground">No orders yet.</p>}
         <ul className="mt-3 grid gap-2">
           {orders.map((o) => (
-            <li key={o.id} className="surface flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+            <li
+              key={o.id}
+              className="surface flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
+            >
               <span>
                 <b className="block">{o.service_name}</b>
                 {o.email} · {new Date(o.created_at).toLocaleDateString()}
@@ -234,7 +315,10 @@ function ClientsOrders() {
                 aria-label="Order status"
                 value={o.status}
                 onChange={async (e) => {
-                  const { error } = await sb.from("orders").update({ status: e.target.value }).eq("id", o.id);
+                  const { error } = await sb
+                    .from("orders")
+                    .update({ status: e.target.value })
+                    .eq("id", o.id);
                   if (error) toast.error(error.message);
                   void load();
                 }}

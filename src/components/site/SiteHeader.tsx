@@ -15,7 +15,7 @@ const nav = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         <Link
           to="/"
@@ -23,9 +23,7 @@ export function SiteHeader() {
           aria-label="Haider Mohsin, home"
         >
           <BrandMark className="h-7 w-7 text-primary" />
-          <span className="hidden sm:inline">
-            Haider Mohsin
-          </span>
+          <span className="hidden sm:inline">Haider Mohsin</span>
         </Link>
         <nav className="ml-6 hidden items-center gap-1 lg:flex" aria-label="Main">
           {nav.map((n) => (
@@ -44,7 +42,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <Link
             to="/portal"
-            className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
             Client login
           </Link>
