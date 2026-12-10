@@ -318,6 +318,7 @@ const fixes = `
 update public.form_purposes set next_step = 'Curious how secure your own site is? Have a look at the Security Scan.' where next_step = 'Curious how secure your own site is? Try a free quick security check.';
 update public.form_purposes set next_step = 'Start with a Security Scan. First-time clients get a reduced price.' where next_step = 'Want a free quick security check? Start with a Security Scan.';
 update public.projects set live_url = 'https://skillbridge.haidermohsin.com/' where slug = 'skillbridge' and live_url is null;
+update public.site_settings set value = replace(value, 'Pick a service, tap Buy, and I''ll reply personally.', 'Tell me what you need and I''ll reply personally.') where key = 'hero_subtitle';
 insert into public.site_settings (key, value) values ('payment_instructions', '') on conflict (key) do nothing;
 `;
 const out = (schema + seed + fixes).replace(/array\[\]::text\[\]/g, "'{}'::text[]");

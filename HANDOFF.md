@@ -19,6 +19,7 @@ The site's Supabase project (niddkmbgbhqjfpwrhviu) is not reachable from the own
 Run SQL, add GEMINI_API_KEYS secret, set Supabase redirect URLs / Google provider, payment details.
 
 ## Remaining
+- [ ] Let clients change the temporary password in /portal
 - [ ] End-to-end test of sign-in, orders, admin and AI after the owner's setup (never run yet)
 - [ ] Visual check on phone and desktop; restyle pass on contact, services, achievements pages
 - [ ] Online payment gateway (none yet; orders are manual). Email notification on new order
