@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { AdminArea } from "@/components/portal/AdminArea";
 import { waLink } from "@/lib/content";
 import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/types";
 
@@ -68,7 +69,11 @@ function Admin() {
       </Shell>
     );
   if (!session) return <Login />;
-  return <Dashboard email={session.user.email ?? ""} />;
+  return (
+    <AdminArea>
+      <Dashboard email={session.user.email ?? ""} />
+    </AdminArea>
+  );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

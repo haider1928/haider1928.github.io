@@ -149,6 +149,61 @@ revoke all on public.admin_emails from anon, authenticated;
 grant all on public.admin_emails to service_role;
 revoke all on public.submissions from anon;
 
+-- Client portal ------------------------------------------------------------
+create table if not exists public.client_projects (
+  id uuid primary key default gen_random_uuid(), client_email text not null default '',
+  title text not null, summary text not null default '', thumbnail_url text, demo_url text,
+  status text not null default 'planning' check (status in ('planning','in_progress','completed')),
+  progress int not null default 0 check (progress between 0 and 100),
+  timeline jsonb not null default '{"stages":[]}', show_public boolean not null default false,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  email text not null default (auth.jwt() ->> 'email'), service_name text not null check (char_length(service_name) between 1 and 120),
+  note text not null default '' check (char_length(note) <= 2000),
+  status text not null default 'new' check (status in ('new','accepted','paid','cancelled')));
+
+alter table public.client_projects enable row level security;
+alter table public.orders enable row level security;
+revoke all on public.client_projects, public.orders from anon;
+grant select, insert, update, delete on public.client_projects, public.orders to authenticated;
+grant all on public.client_projects, public.orders to service_role;
+
+drop policy if exists admin_all on public.client_projects;
+create policy admin_all on public.client_projects for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists own_read on public.client_projects;
+create policy own_read on public.client_projects for select to authenticated
+  using (lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', '')));
+
+drop policy if exists admin_all on public.orders;
+create policy admin_all on public.orders for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists own_read on public.orders;
+create policy own_read on public.orders for select to authenticated using (user_id = auth.uid());
+drop policy if exists own_insert on public.orders;
+create policy own_insert on public.orders for insert to authenticated
+  with check (user_id = auth.uid() and status = 'new' and email = (auth.jwt() ->> 'email'));
+
+drop trigger if exists set_updated_at on public.client_projects;
+create trigger set_updated_at before update on public.client_projects for each row execute function public.set_updated_at();
+
+-- Public showcase: only safe columns of projects marked public. No client emails or timelines.
+create or replace function public.showcase()
+returns table (id uuid, title text, summary text, thumbnail_url text, demo_url text, status text, progress int)
+language sql stable security definer set search_path = public as $$
+  select id, title, summary, thumbnail_url, demo_url, status, progress
+  from public.client_projects where show_public order by updated_at desc limit 24
+$$;
+revoke all on function public.showcase() from public;
+grant execute on function public.showcase() to anon, authenticated;
+
+-- Thumbnails
+insert into storage.buckets (id, name, public) values ('thumbnails', 'thumbnails', true) on conflict (id) do nothing;
+drop policy if exists thumbnails_admin on storage.objects;
+create policy thumbnails_admin on storage.objects for all to authenticated
+  using (bucket_id = 'thumbnails' and public.is_admin()) with check (bucket_id = 'thumbnails' and public.is_admin());
+
 -- Seed data ----------------------------------------------------------------
 `;
 
@@ -258,6 +313,13 @@ seed += ins(
   "purpose_key, key",
 );
 // empty text[] needs a cast
-const out = (schema + seed).replace(/array\[\]::text\[\]/g, "'{}'::text[]");
+// Copy fixes for databases seeded earlier (only touches rows still holding the old text).
+const fixes = `
+update public.form_purposes set next_step = 'Curious how secure your own site is? Have a look at the Security Scan.' where next_step = 'Curious how secure your own site is? Try a free quick security check.';
+update public.form_purposes set next_step = 'Start with a Security Scan. First-time clients get a reduced price.' where next_step = 'Want a free quick security check? Start with a Security Scan.';
+update public.projects set live_url = 'https://skillbridge.haidermohsin.com/' where slug = 'skillbridge' and live_url is null;
+insert into public.site_settings (key, value) values ('payment_instructions', '') on conflict (key) do nothing;
+`;
+const out = (schema + seed + fixes).replace(/array\[\]::text\[\]/g, "'{}'::text[]");
 writeFileSync("supabase/setup.sql", out);
 console.log("wrote supabase/setup.sql", out.length);

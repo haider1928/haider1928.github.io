@@ -2,6 +2,20 @@
 
 Until Supabase is connected, the site shows built-in starter content and the contact form offers "send by email / WhatsApp" instead of saving.
 
+## Client portal and AI (do these once)
+1. Supabase → SQL Editor → paste all of `supabase/setup.sql` → Run (safe to re-run; adds portal tables and new services).
+2. Cloudflare → Workers → haider1928-github-io → Settings → Variables and Secrets → add secret `GEMINI_API_KEYS`
+   with your keys separated by commas (or `GEMINI_API_KEY_1`, `_2`, …). Optional `GEMINI_MODEL`.
+   Google counts limits per project, not per key, so keys from the same project share one limit.
+   Free-tier Gemini data may be used by Google; don't put client secrets in progress updates.
+3. Supabase → Authentication → URL Configuration: Site URL `https://haidermohsin.com`, add redirect `https://haidermohsin.com/portal**`.
+4. Supabase → Authentication → Providers: enable Google (needs a Google Cloud OAuth client ID and secret).
+   Keep "Confirm email" ON. This is required: portal access is matched by verified email.
+   "Allow new users to sign up" ON lets visitors register by Google or email link to order; OFF means only accounts you create.
+   (This replaces the "turn off sign ups" advice in step 3 below.)
+5. Optional: `update public.site_settings set value = 'JazzCash / bank details here' where key = 'payment_instructions';`
+6. `/admin` → Projects: add a project with the client's email, describe progress, "Update roadmap with AI", Save.
+
 ## 1. Create the database
 1. Create a project at supabase.com (region near Pakistan, e.g. Mumbai/Singapore).
 2. Open **SQL Editor → New query**, paste all of `supabase/setup.sql`, click **Run**. It is safe to run again.

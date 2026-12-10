@@ -22,7 +22,7 @@ type BuyProps = {
   className?: string;
 };
 
-// "Buy" opens an on-page dialog with ordering options. It never navigates or stores anything.
+// "Buy" opens an on-page dialog: order through the client portal, or contact directly.
 export function BuyButton({
   name,
   price,
@@ -90,6 +90,13 @@ function BuyDialog({
           <DialogTitle className="text-xl">{name}</DialogTitle>
           <DialogDescription className="font-mono text-sm text-primary">{price}</DialogDescription>
         </DialogHeader>
+        <Link
+          to="/portal"
+          search={{ buy: name }}
+          className="inline-flex h-11 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
+        >
+          Order from your client account
+        </Link>
         <p className="text-sm text-muted-foreground">
           Pick whichever is easiest. I'll reply personally with the scope and next steps.
         </p>
