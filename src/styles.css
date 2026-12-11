@@ -4,10 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Light, editorial: cool paper, near-black ink, one cobalt accent. */
+/* Dark, technical: near-black ink, one acid-lime signal colour. */
 
 @theme inline {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, sans-serif;
+  --font-display: "Big Shoulders Display", "Arial Narrow", ui-sans-serif, sans-serif;
   --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
@@ -52,37 +52,37 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.975 0.004 250);
-  --foreground: oklch(0.2 0.03 265);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 265);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 265);
-  --primary: oklch(0.47 0.23 264);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.94 0.012 260);
-  --secondary-foreground: oklch(0.22 0.03 265);
-  --muted: oklch(0.945 0.008 260);
-  --muted-foreground: oklch(0.46 0.03 265);
-  --accent: oklch(0.93 0.025 264);
-  --accent-foreground: oklch(0.2 0.03 265);
-  --destructive: oklch(0.53 0.21 27);
+  --background: oklch(0.15 0.012 265);
+  --foreground: oklch(0.965 0.006 265);
+  --card: oklch(0.195 0.014 265);
+  --card-foreground: oklch(0.965 0.006 265);
+  --popover: oklch(0.195 0.014 265);
+  --popover-foreground: oklch(0.965 0.006 265);
+  --primary: oklch(0.9 0.2 125);
+  --primary-foreground: oklch(0.17 0.02 265);
+  --secondary: oklch(0.24 0.015 265);
+  --secondary-foreground: oklch(0.96 0.006 265);
+  --muted: oklch(0.24 0.015 265);
+  --muted-foreground: oklch(0.72 0.02 265);
+  --accent: oklch(0.27 0.03 265);
+  --accent-foreground: oklch(0.965 0.006 265);
+  --destructive: oklch(0.66 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.52 0.14 150);
-  --warning: oklch(0.52 0.12 65);
+  --success: oklch(0.78 0.17 150);
+  --warning: oklch(0.8 0.15 80);
   --whatsapp: oklch(0.72 0.17 150);
   --whatsapp-foreground: oklch(0.16 0.03 150);
-  --border: oklch(0.2 0.03 265 / 12%);
-  --input: oklch(0.2 0.03 265 / 22%);
-  --ring: oklch(0.47 0.23 264 / 55%);
-  --sidebar: oklch(0.97 0.005 250);
-  --sidebar-foreground: oklch(0.2 0.03 265);
-  --sidebar-primary: oklch(0.47 0.23 264);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.94 0.012 260);
-  --sidebar-accent-foreground: oklch(0.2 0.03 265);
-  --sidebar-border: oklch(0.2 0.03 265 / 12%);
-  --sidebar-ring: oklch(0.47 0.23 264 / 55%);
+  --border: oklch(0.97 0 0 / 12%);
+  --input: oklch(0.97 0 0 / 22%);
+  --ring: oklch(0.9 0.2 125 / 60%);
+  --sidebar: oklch(0.17 0.012 265);
+  --sidebar-foreground: oklch(0.965 0.006 265);
+  --sidebar-primary: oklch(0.9 0.2 125);
+  --sidebar-primary-foreground: oklch(0.17 0.02 265);
+  --sidebar-accent: oklch(0.24 0.015 265);
+  --sidebar-accent-foreground: oklch(0.96 0.006 265);
+  --sidebar-border: oklch(0.97 0 0 / 12%);
+  --sidebar-ring: oklch(0.9 0.2 125 / 60%);
 }
 
 @layer base {
@@ -90,7 +90,7 @@
     border-color: var(--color-border);
   }
   html {
-    color-scheme: light;
+    color-scheme: dark;
   }
   body {
     background-color: var(--color-background);
@@ -109,6 +109,11 @@ h2,
 h3 {
   font-family: var(--font-display);
   text-wrap: balance;
+}
+h1,
+h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
 }
 
 @utility shadow-glow {
@@ -135,71 +140,114 @@ h3 {
 }
 
 /* ---------------------------------------------------------------------------
-   Motion. One authored hero moment, scroll-linked rules that draw themselves,
-   and fast press/hover feedback. Only transform/opacity (plus one clip-path
-   reveal). Curves and durations come from these tokens.
+   Motion. The hero uses CSS so it runs before hydration (no flash). Everything
+   scroll- and pointer-driven lives in GSAP (src/lib/motion.ts). Only transform,
+   opacity and the occasional clip-path. Tokens below are the only curves used.
    --------------------------------------------------------------------------- */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+/* Press feedback. Uses the individual `scale` property so it composes with
+   GSAP's inline transform (magnetic buttons) instead of being overridden. */
 .press {
   transition:
-    transform 140ms var(--ease-out),
+    scale 140ms var(--ease-out),
     background-color 160ms ease,
     border-color 160ms ease,
     color 160ms ease;
 }
 .press:active {
-  transform: scale(0.97);
+  scale: 0.97;
 }
 
+/* Hero headline: words rise out of their own mask. Delays shrink (set inline). */
 .hero-mask {
   display: inline-block;
   overflow: hidden;
   vertical-align: bottom;
-  padding-bottom: 0.14em;
-  margin-bottom: -0.14em;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
 }
 .hero-word {
   display: inline-block;
-  animation: word-up 760ms var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
+  animation: word-up 820ms var(--ease-out) backwards;
+  animation-delay: var(--d, 80ms);
 }
 @keyframes word-up {
   from {
-    transform: translateY(108%);
+    transform: translateY(112%);
   }
 }
-
-.hero-photo {
-  animation: photo-reveal 950ms var(--ease-in-out) 180ms backwards;
-}
-.hero-photo img {
-  animation: photo-settle 1300ms var(--ease-out) 180ms backwards;
-}
-@keyframes photo-reveal {
-  from {
-    clip-path: inset(100% 0 0 0);
-  }
-}
-@keyframes photo-settle {
-  from {
-    transform: scale(1.12);
-  }
-}
-
 .hero-follow {
-  animation: follow-in 620ms var(--ease-out) 520ms backwards;
+  animation: follow-in 640ms var(--ease-out) 620ms backwards;
 }
 @keyframes follow-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
 }
 
+/* Hero backdrop: a faint dot grid and a lime light that follows the pointer */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in oklch, var(--foreground) 16%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 30px 30px;
+  mask-image: radial-gradient(75% 90% at 50% 0%, #000 20%, transparent 75%);
+  pointer-events: none;
+}
+.hero-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 680px;
+  height: 680px;
+  margin: -340px 0 0 -340px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--primary) 20%, transparent),
+    transparent
+  );
+  transform: translate(68vw, 180px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Availability dot with a slow sonar ping */
+.status-dot {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--success);
+}
+.status-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: ping 2.6s var(--ease-out) infinite;
+}
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+/* Skills ticker: x is driven by GSAP so scroll speed can push it */
 .ticker {
   overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
@@ -207,17 +255,10 @@ h3 {
 .ticker-track {
   display: flex;
   width: max-content;
-  animation: ticker 48s linear infinite;
-}
-.ticker:hover .ticker-track {
-  animation-play-state: paused;
-}
-@keyframes ticker {
-  to {
-    transform: translateX(-50%);
-  }
+  will-change: transform;
 }
 
+/* Rows: the rule is drawn as the row scrolls in; the title slides on hover */
 .row {
   position: relative;
 }
@@ -227,6 +268,7 @@ h3 {
   inset: 0 0 auto 0;
   height: 1px;
   background: var(--foreground);
+  opacity: 0.55;
   transform-origin: left;
 }
 .row-title,
@@ -235,9 +277,11 @@ h3 {
     transform 220ms var(--ease-out),
     color 160ms ease;
 }
-
 .fill {
   transform-origin: left;
+}
+.nudge-arrow {
+  transition: transform 200ms var(--ease-out);
 }
 
 @supports (animation-timeline: view()) {
@@ -251,26 +295,16 @@ h3 {
     animation-timeline: view();
     animation-range: entry 20% entry 100%;
   }
-  .drift {
-    animation: drift linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 70vh;
-  }
   @keyframes draw {
     from {
       transform: scaleX(0);
-    }
-  }
-  @keyframes drift {
-    to {
-      transform: translateY(-24px);
     }
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .row:hover .row-title {
-    transform: translateX(8px);
+    transform: translateX(10px);
     color: var(--primary);
   }
   .row:hover .row-arrow {
@@ -280,27 +314,43 @@ h3 {
     transform: translateX(4px);
   }
 }
-.nudge-arrow {
-  transition: transform 200ms var(--ease-out);
+
+/* Route changes: old page fades fast, new page rises in */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: vt-out 160ms ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-in 380ms var(--ease-out) 60ms both;
+  }
+  @keyframes vt-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
 }
 
+/* Reduced motion: no travel or scaling. Short fades keep entrances readable. */
 @media (prefers-reduced-motion: reduce) {
   .hero-word,
   .hero-follow {
     animation: fade-only 400ms ease backwards;
   }
-  .hero-photo,
-  .hero-photo img,
-  .drift,
   .row::before,
-  .fill {
+  .fill,
+  .status-dot::after {
     animation: none;
   }
   .ticker {
     mask-image: none;
   }
   .ticker-track {
-    animation: none;
     flex-wrap: wrap;
     width: auto;
   }
@@ -308,7 +358,7 @@ h3 {
     display: none;
   }
   .press:active {
-    transform: none;
+    scale: none;
   }
   .row:hover .row-title,
   .row:hover .row-arrow,

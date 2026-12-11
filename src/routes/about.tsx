@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { contentQuery } from "@/lib/content";
-import { PHOTO_ALT, PHOTO_PATH, PHOTO_URL } from "@/lib/site";
 import { PageHeader } from "@/components/site/cards";
 
 export const Route = createFileRoute("/about")({
@@ -19,10 +18,7 @@ export const Route = createFileRoute("/about")({
         content: "My story, skills, what I'm building now and availability.",
       },
       { property: "og:type", content: "profile" },
-      { property: "og:image", content: PHOTO_URL },
-      { property: "og:image:alt", content: PHOTO_ALT },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: PHOTO_URL },
     ],
   }),
   component: About,
@@ -34,17 +30,10 @@ function About() {
   return (
     <>
       <PageHeader eyebrow="About" title={s.about_title} />
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[320px_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[220px_1fr]">
         <div>
-          <img
-            src={PHOTO_PATH}
-            alt={PHOTO_ALT}
-            className="surface aspect-square w-full object-cover p-1.5"
-            width={400}
-            height={400}
-          />
-          <p className="mt-4 flex items-center gap-2 font-mono text-xs">
-            <span className="h-2 w-2 rounded-full bg-success" />
+          <p className="flex items-center gap-2 font-mono text-xs">
+            <span className="status-dot" />
             {s.availability}
           </p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{s.location}</p>

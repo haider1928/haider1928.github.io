@@ -5,7 +5,8 @@ import { contentQuery } from "@/lib/content";
 import { Showcase } from "@/components/portal/Showcase";
 import { useVisitor } from "@/lib/visitor";
 import { groupAchievements } from "@/lib/achievements";
-import { PHOTO_ALT, PHOTO_PATH, PHOTO_URL } from "@/lib/site";
+import { useRef } from "react";
+import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, ProjectCard } from "@/components/site/cards";
 
 export const Route = createFileRoute("/")({
@@ -21,19 +22,18 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "A catalog of development, security, AI and teaching services. Pick what you need and tap Buy.",
+          "Web development, security testing, AI agents, automation and Python lessons. Pick what you need.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: PHOTO_URL },
-      { property: "og:image:alt", content: PHOTO_ALT },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: PHOTO_URL },
     ],
   }),
   component: Home,
 });
 
 function Home() {
+  const page = useRef<HTMLDivElement>(null);
+  useHomeMotion(page);
   const { data } = useSuspenseQuery(contentQuery);
   const { purpose } = useVisitor();
   const s = data.settings;
@@ -56,71 +56,70 @@ function Home() {
     .split(",")
     .map((k) => k.trim())
     .filter(Boolean);
+  const heroWords = s.hero_title.split(" ");
   const ga = groupAchievements(data.achievements);
   const topAchievements = [...ga.hardware, ...ga.live, ...ga.community, ...ga.other].slice(0, 3);
 
   return (
-    <>
-      <section className="mx-auto grid max-w-6xl items-end gap-10 px-4 pt-14 md:grid-cols-[1.5fr_1fr] md:pt-24">
-        <div>
-          <h1 className="text-5xl font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl">
-            {s.hero_title.split(" ").map((w, i) => (
+    <div ref={page}>
+      <section data-hero className="relative overflow-hidden">
+        <div className="hero-grid" aria-hidden />
+        <div className="hero-glow" data-glow aria-hidden />
+        <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-14 md:pt-24">
+          <p className="hero-follow inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 font-mono text-xs text-muted-foreground">
+            <span className="status-dot" aria-hidden />
+            {s.availability} · {s.location}
+          </p>
+          <h1 className="mt-6 font-display text-[clamp(3.6rem,14vw,12.5rem)] font-black leading-[0.86] tracking-tight">
+            {heroWords.map((w, i) => (
               <span key={i}>
                 <span className="hero-mask">
-                  <span className="hero-word" style={{ "--i": i } as React.CSSProperties}>
+                  <span
+                    className="hero-word"
+                    style={
+                      {
+                        "--d": `${Math.round(70 + 460 * Math.sqrt(i / Math.max(1, heroWords.length - 1)))}ms`,
+                      } as React.CSSProperties
+                    }
+                  >
                     {w}
                   </span>
                 </span>{" "}
               </span>
             ))}
           </h1>
-          <p className="hero-follow mt-6 max-w-xl text-lg text-muted-foreground">
-            {s.hero_subtitle}
-          </p>
-          <div className="hero-follow mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/services"
-              className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              Browse services <ArrowRight className="nudge-arrow h-4 w-4" />
-            </Link>
-            <Link
-              to="/contact"
-              className="press inline-flex h-12 items-center rounded-md border border-input px-6 font-medium hover:border-primary"
-            >
-              Start a request
-            </Link>
-            <Link
-              to="/assistant"
-              className="press inline-flex h-12 items-center gap-2 rounded-md border border-input px-5 font-medium hover:border-primary"
-            >
-              <MessagesSquare className="h-4 w-4" aria-hidden /> Ask the AI what you need
-            </Link>
-          </div>
-          <p className="hero-follow mt-6 text-sm text-muted-foreground">
-            {s.availability} · {s.location}
-          </p>
-        </div>
-        <div className="hero-photo mx-auto aspect-[4/4.7] w-full max-w-sm overflow-hidden rounded-lg">
-          <div className="drift">
-            <img
-              src={PHOTO_PATH}
-              alt={PHOTO_ALT}
-              className="aspect-[4/5] w-[106%] max-w-none object-cover"
-              width={600}
-              height={750}
-              fetchPriority="high"
-            />
+          <div className="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
+            <p className="hero-follow max-w-xl text-lg text-muted-foreground">{s.hero_subtitle}</p>
+            <div className="hero-follow flex flex-wrap gap-3 md:justify-end">
+              <Link
+                to="/services"
+                data-magnetic
+                className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
+              >
+                Browse services <ArrowRight className="nudge-arrow h-4 w-4" />
+              </Link>
+              <Link
+                to="/assistant"
+                data-magnetic
+                className="press inline-flex h-12 items-center gap-2 rounded-md border border-input px-5 font-medium hover:border-primary"
+              >
+                <MessagesSquare className="h-4 w-4" aria-hidden /> Ask the AI
+              </Link>
+              <Link
+                to="/contact"
+                data-magnetic
+                className="press inline-flex h-12 items-center rounded-md border border-input px-5 font-medium hover:border-primary"
+              >
+                Start a request
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
       {skills.length > 0 && (
-        <div
-          className="ticker mx-auto mt-14 max-w-6xl border-y border-border py-3"
-          aria-label="Skills"
-        >
-          <div className="ticker-track font-mono text-sm text-muted-foreground">
+        <div className="ticker mx-auto max-w-6xl border-y border-border py-3" aria-label="Skills">
+          <div data-track className="ticker-track font-mono text-sm text-muted-foreground">
             {[0, 1].map((copy) => (
               <ul
                 key={copy}
@@ -143,7 +142,7 @@ function Home() {
       <Section title="What I can build for you" link={{ to: "/services", label: "All services" }}>
         <ul>
           {featuredServices.map((x) => (
-            <li key={x.slug} className="row border-b border-border">
+            <li key={x.slug} data-row className="row border-b border-border">
               <Link
                 to="/services/$slug"
                 params={{ slug: x.slug }}
@@ -165,7 +164,9 @@ function Home() {
         <Section title="Current offers" link={{ to: "/offers", label: "All offers" }}>
           <div className="grid gap-4 md:grid-cols-3">
             {offers.map((o) => (
-              <OfferCard key={o.slug} offer={o} highlight={match(o.purpose_keys)} />
+              <div key={o.slug} data-card>
+                <OfferCard offer={o} highlight={match(o.purpose_keys)} />
+              </div>
             ))}
           </div>
         </Section>
@@ -174,7 +175,9 @@ function Home() {
       <Section title="My own projects" link={{ to: "/projects", label: "All projects" }}>
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((x) => (
-            <ProjectCard key={x.slug} project={x} highlight={match(x.purpose_keys)} />
+            <div key={x.slug} data-card>
+              <ProjectCard project={x} highlight={match(x.purpose_keys)} />
+            </div>
           ))}
         </div>
       </Section>
@@ -183,7 +186,7 @@ function Home() {
         <Section title="Things I have built" link={{ to: "/achievements", label: "See all" }}>
           <ul className="grid gap-6 md:grid-cols-3">
             {topAchievements.map((a) => (
-              <li key={a.title} className="row pt-4">
+              <li key={a.title} data-card className="row pt-4">
                 <h3 className="text-lg font-bold">{a.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{a.description}</p>
               </li>
@@ -193,20 +196,21 @@ function Home() {
       )}
 
       <section className="mx-auto mt-20 max-w-6xl px-4">
-        <div className="rounded-lg bg-foreground p-8 text-background md:p-14">
-          <h2 className="text-3xl font-bold md:text-5xl">Have something in mind?</h2>
+        <div data-cta className="rounded-lg bg-foreground p-8 text-background md:p-14">
+          <h2 className="text-5xl font-extrabold md:text-7xl">Have something in mind?</h2>
           <p className="mt-3 max-w-lg opacity-80">
             Tell me what you need. Even a rough idea is enough to start.
           </p>
           <Link
             to="/contact"
+            data-magnetic
             className="press nudge mt-6 inline-flex h-12 items-center gap-2 rounded-md bg-background px-6 font-semibold text-foreground"
           >
             Start a request <ArrowRight className="nudge-arrow h-4 w-4" />
           </Link>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -223,7 +227,9 @@ function Section({
     <section className="mx-auto mt-20 max-w-6xl px-4">
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold md:text-3xl">{title}</h2>
+          <h2 data-heading className="text-3xl font-extrabold md:text-5xl">
+            {title}
+          </h2>
         </div>
         {link && (
           <Link to={link.to} className="shrink-0 text-sm font-medium text-primary hover:underline">
