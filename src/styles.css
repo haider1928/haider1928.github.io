@@ -424,7 +424,7 @@ h1 {
 
 /* Delays apply on the way in only, so leaving reverses at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .svc:hover .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow), .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow),
+  .svc:hover .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow),
   .art.is-on :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
     transition-delay: var(--d, 0ms);
   }
