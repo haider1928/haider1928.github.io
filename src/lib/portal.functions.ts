@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { STAGE_ICONS, type Timeline } from "./portal";
+import { fromPrice } from "./price";
+import { createLimiter } from "./rate-limit";
 
 export const createClientAccount = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
@@ -63,8 +65,7 @@ If a roadmap exists, keep its stages and tasks and only change what the update s
     return timelineSchema.parse(out);
   });
 
-// Soft per-isolate limit to protect the free Gemini quota.
-const hits = new Map<string, number[]>();
+const allow = createLimiter(12, 10 * 60_000);
 
 export const askAssistant = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
@@ -79,10 +80,7 @@ export const askAssistant = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ip = getRequest().headers.get("cf-connecting-ip") ?? "unknown";
-    const now = Date.now();
-    const recent = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-    if (recent.length >= 12) throw new Error("That's a lot of questions. Try again in a few minutes.");
-    hits.set(ip, [...recent, now]);
+    if (!allow(ip)) throw new Error("That's a lot of questions. Try again in a few minutes.");
 
     const { builtInContent, contentQuery } = await import("./content");
     let services = builtInContent.services;
@@ -96,8 +94,8 @@ export const askAssistant = createServerFn({ method: "POST" })
     const out = await geminiJson(
       `You are the assistant on Haider Mohsin's website (web development, security, AI, Python lessons; Lahore).
 Help the visitor pick services from this list only:
-${services.map((s) => `${s.slug}: ${s.name} - ${s.tagline}`).join("\n")}
-Never invent prices, deadlines or past clients. Prices are custom quotes. Stay on topic. Be brief and use the visitor's language.
+${services.map((s) => `${s.slug}: ${s.name} - ${s.tagline} (${fromPrice(s)})`).join("\n")}
+Quote only the prices listed above. Never invent deadlines or past clients. Stay on topic. Be brief and use the visitor's language.
 Return JSON {"reply": string, "services": [slugs, max 3], "image_query": string}. image_query is 2-4 English words for reference photos when visuals would help (for example "coffee shop interior"), else "".`,
       data.messages,
     );

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BrandMark } from "./BrandMark";
 
 const nav = [
@@ -14,30 +14,9 @@ const nav = [
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    let last = window.scrollY;
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const y = window.scrollY;
-        if (Math.abs(y - last) > 6) {
-          setHidden(y > last && y > 160);
-          last = y;
-        }
-      });
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
   return (
     <header
-      className={`sticky top-0 z-40 border-b border-border bg-background transition-transform duration-300 [view-transition-name:site-header] focus-within:translate-y-0 ${hidden && !open ? "-translate-y-full" : ""}`}
+      className="sticky top-0 z-40 border-b border-border bg-background [view-transition-name:site-header]"
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         <Link

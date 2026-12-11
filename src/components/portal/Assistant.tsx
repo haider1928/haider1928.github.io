@@ -9,6 +9,7 @@ type Msg = {
   text: string;
   services?: { slug: string; name: string }[];
   photos?: Photo[];
+  failed?: boolean;
 };
 
 const STARTERS = [
@@ -50,14 +51,14 @@ export function AssistantChat() {
     try {
       const r = await askAssistant({
         data: {
-          messages: next.slice(-9).map((m) => ({ role: m.role, text: m.text.slice(0, 800) })),
+          messages: next.filter((m) => !m.failed).slice(-9).map((m) => ({ role: m.role, text: m.text.slice(0, 800) })),
         },
       });
       const photos = r.imageQuery ? await findPhotos(r.imageQuery) : [];
       setMessages([...next, { role: "model", text: r.reply, services: r.services, photos }]);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Something went wrong. Please try again.";
-      setMessages([...next, { role: "model", text: msg }]);
+      setMessages([...next, { role: "model", text: msg, failed: true }]);
     }
     setBusy(false);
   }
@@ -98,6 +99,11 @@ export function AssistantChat() {
           ) : (
             <div key={i} className="max-w-[92%]">
               <p className="whitespace-pre-line">{m.text}</p>
+              {m.failed && (
+                <Link to="/contact" className="mt-2 inline-block text-primary underline">
+                  Send your question to Haider instead
+                </Link>
+              )}
               {!!m.services?.length && (
                 <ul className="mt-4 border-t border-border">
                   {m.services.map((s) => (

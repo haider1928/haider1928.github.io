@@ -88,6 +88,27 @@ export const seedCategories: Category[] = [
   },
 ];
 
+// Package prices in USD. Edit here, then run: bun scripts/gen-sql.ts
+const PRICES: Record<string, number[]> = {
+  "coffee-shop-website": [120, 220, 380],
+  "restaurant-website": [150, 280, 480],
+  "salon-website": [130, 240, 420],
+  "ecommerce-store": [300, 550, 950],
+  "portfolio-website": [90, 170, 300],
+  "landing-page": [80, 150, 260],
+  "business-website": [180, 350, 600],
+  "booking-website": [180, 320, 550],
+  "ai-chatbot": [150],
+  "web-development": [80, 180, 600],
+  pentesting: [200, 500],
+  "security-scan": [40, 120],
+  recon: [100],
+  "python-development": [50, 250],
+  automation: [60],
+  "agentic-ai-development": [250, 900],
+  "python-teaching": [10, 36],
+};
+
 const quote = (
   name: string,
   description: string,
@@ -134,16 +155,26 @@ const business = (
   fiverr_url: FIVERR,
   featured: sort_order < 13,
   sort_order,
-  packages: [quote("Standard", tagline, "Scoped together", includes, 1)],
+  packages:
+    category_slug === "business-websites"
+      ? [
+          quote("Basic", "The essentials, online.", "About 1 week", [...includes.slice(0, 2), "Mobile-friendly"], 1),
+          quote("Standard", "Everything listed for this site.", "1–2 weeks", includes, 2),
+          quote("Pro", "Standard plus launch help.", "2–3 weeks", [...includes, "Domain and hosting setup", "Search engine basics", "One month of small changes"], 3),
+        ]
+      : [quote("Standard", tagline, "Scoped together", includes, 1)],
   faqs: [],
 });
 
-export const seedServices: Service[] = [
+const rawServices: Service[] = [
   business("coffee-shop-website", "business-websites", "Coffee Shop Website", "coffee", "Your menu, location and opening hours, looking as good as your coffee.", ["Menu you can update", "Map, hours and directions", "WhatsApp order button", "Photo gallery"], ["Cafés and coffee shops", "Bakeries and dessert shops"], 10),
   business("restaurant-website", "business-websites", "Restaurant Website", "utensils", "Menu, reservations and delivery links in one place.", ["Digital menu with categories", "Table reservation requests", "Delivery and WhatsApp links", "QR code menu page"], ["Restaurants", "Cloud kitchens and food trucks"], 11),
   business("ecommerce-store", "business-websites", "E-commerce Store", "cart", "Sell your products online with a catalogue, cart and order dashboard.", ["Product catalogue and search", "Cart and checkout", "Order management dashboard", "Cash on delivery and bank transfer options"], ["Clothing and craft brands", "Shops moving online from Instagram"], 12),
   business("portfolio-website", "business-websites", "Portfolio Website", "user", "A personal site that shows your work and gets you contacted.", ["Project gallery", "About and contact pages", "Search engine basics"], ["Photographers and designers", "Students and freelancers"], 13),
-  business("booking-website", "business-websites", "Booking Website", "calendar", "Let customers request appointments without a phone call.", ["Service list and time requests", "Owner dashboard", "Email confirmations"], ["Clinics and salons", "Gyms, tutors and consultants"], 14),
+  business("booking-website", "business-websites", "Booking Website", "calendar", "Let customers request appointments without a phone call.", ["Service list and time requests", "Owner dashboard", "Email confirmations"], ["Clinics", "Gyms, tutors and consultants"], 14),
+  business("salon-website", "business-websites", "Salon Website", "calendar", "Services, prices and visit requests for your salon.", ["Service and price list", "Visit request with preferred time", "WhatsApp booking button", "Photos of your work"], ["Hair and beauty salons", "Barbers and nail studios"], 16),
+  business("landing-page", "business-websites", "Landing Page", "store", "One focused page that gets people to sign up, call or order.", ["One page with a clear action", "Contact or sign-up form", "Fast on phones", "Visitor analytics"], ["Product launches and events", "Ad campaigns"], 17),
+  business("business-website", "business-websites", "Business Website", "briefcase", "A multi-page site that explains what you do and brings enquiries.", ["Up to six pages", "Contact form and map", "Content you can edit", "Search engine basics"], ["Agencies and consultancies", "Local service businesses"], 18),
   business("ai-chatbot", "ai-automation", "AI Chat Assistant", "bot", "An assistant on your website that answers customer questions.", ["Trained on your business information", "Hand-off to WhatsApp or email", "Usage limits to control cost"], ["Shops and service businesses", "Teams answering the same questions daily"], 15),
   {
     slug: "web-development",
@@ -603,6 +634,14 @@ export const seedServices: Service[] = [
   },
 ];
 
+export const seedServices: Service[] = rawServices.map((s) => ({
+  ...s,
+  packages: s.packages.map((p, i) => {
+    const amount = PRICES[s.slug]?.[i] ?? null;
+    return amount == null ? p : { ...p, price_amount: amount, price_label: `$${amount}` };
+  }),
+}));
+
 export const seedOffers: Offer[] = [
   {
     slug: "free-consultation",
@@ -662,6 +701,10 @@ export const seedProjects: Project[] = [
     live_url: "https://skillbridge.haidermohsin.com/",
     featured: true,
     sort_order: 1,
+    problem: "Students of Punjab Group of Colleges need a place to show their skills and get paid work.",
+    built: "A marketplace where students buy and sell skills.",
+    stack: ["React", "Vite", "TypeScript", "Tailwind", "Supabase"],
+    result: "The first version is live and still in development.",
   },
   {
     slug: "live-hacking-event",
@@ -682,6 +725,46 @@ export const seedProjects: Project[] = [
     live_url: null,
     featured: true,
     sort_order: 2,
+    problem: "Students rarely get to attack and defend a real website.",
+    built: "An attack-and-defend format where each team builds a vulnerable site and a hardened one.",
+    stack: [],
+    result: "In development. The first session has not been held yet.",
+  },
+  {
+    slug: "voip-esp32",
+    title: "VoIP on ESP32",
+    summary: "A voice calling system running on bare ESP32 hardware over SIP.",
+    description: "A fully functional VoIP calling system built on ESP32 microcontrollers.",
+    status: "live",
+    tags: ["Hardware", "ESP32", "SIP"],
+    highlights: [],
+    purpose_keys: ["collaboration", "exploring"],
+    repo_url: null,
+    live_url: null,
+    featured: true,
+    sort_order: 3,
+    problem: "Make voice calls work on microcontrollers, without a phone or a computer.",
+    built: "A VoIP calling system on ESP32 boards using SIP.",
+    stack: ["ESP32", "SIP"],
+    result: "A working calling system.",
+  },
+  {
+    slug: "board-ready",
+    title: "Board Ready",
+    summary: "An AI study planner for matric students, with an assistant and a fox mascot.",
+    description: "A study planner app for students preparing for their matric board exams.",
+    status: "live",
+    tags: ["App", "AI", "Education"],
+    highlights: [],
+    purpose_keys: ["learn", "exploring"],
+    repo_url: null,
+    live_url: null,
+    featured: true,
+    sort_order: 4,
+    problem: "Matric students need a study plan for their board exams.",
+    built: "A study planner app with an AI assistant and a fox mascot.",
+    stack: [],
+    result: "",
   },
 ];
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase";
-import { overall, type ClientProject, type Order } from "@/lib/portal";
+import { overall, statusFor, type ClientProject, type Order } from "@/lib/portal";
 import { createClientAccount, draftTimeline } from "@/lib/portal.functions";
 import { TimelineView } from "./Timeline";
 
@@ -88,7 +88,7 @@ function Projects() {
 
   async function save() {
     const progress = overall(p.timeline);
-    const status = progress === 100 ? "completed" : progress > 0 ? "in_progress" : "planning";
+    const status = statusFor(progress);
     const row = { ...p, client_email: p.client_email.trim().toLowerCase(), progress, status };
     const { data, error } = await sb.from("client_projects").upsert(row).select().single();
     if (error) {

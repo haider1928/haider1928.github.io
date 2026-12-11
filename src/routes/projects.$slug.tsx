@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Check, ExternalLink, Github } from "lucide-react";
 import { contentQuery } from "@/lib/content";
-import { PageHeader, statusLabel } from "@/components/site/cards";
+import { PageHeader, Screenshots, statusLabel } from "@/components/site/cards";
 
 export const Route = createFileRoute("/projects/$slug")({
   loader: async ({ context, params }) => {
@@ -36,6 +36,25 @@ function ProjectPage() {
       </PageHeader>
       <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12">
         <p className="text-lg leading-relaxed">{p.description}</p>
+        <Screenshots project={p} />
+        <dl className="grid gap-6">
+          {[
+            ["Problem", p.problem],
+            ["What was built", p.built],
+            ["Stack", p.stack?.join(", ")],
+            ["Result", p.result],
+          ]
+            .filter(([, text]) => text)
+            .map(([label, text]) => (
+              <div
+                key={label}
+                className="grid gap-1 border-t border-border pt-4 md:grid-cols-[180px_1fr]"
+              >
+                <dt className="font-semibold">{label}</dt>
+                <dd className="text-muted-foreground">{text}</dd>
+              </div>
+            ))}
+        </dl>
         {p.highlights.length > 0 && (
           <ul className="grid gap-2">
             {p.highlights.map((h) => (

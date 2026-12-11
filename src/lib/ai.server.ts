@@ -48,9 +48,10 @@ export async function geminiJson(system: string, messages: Msg[]): Promise<unkno
         const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
         if (text) return JSON.parse(text);
       } catch (e) {
-        console.warn(`Gemini key #${k + 1} ${model} failed`, e instanceof Error ? e.message : e);
+        const why = e instanceof Error ? e.message : String(e);
+        console.warn(`Gemini key #${k + 1} ${model} failed`, why.replaceAll(all[k]!, "[key]"));
       }
     }
   }
-  throw new Error("The AI is busy right now. Please try again in a minute.");
+  throw new Error("The AI is unavailable: every key failed or hit its limit. Please try again later.");
 }

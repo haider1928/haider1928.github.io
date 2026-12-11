@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, ExternalLink } from "lucide-react";
+import { Check } from "lucide-react";
 import { contentQuery } from "@/lib/content";
 import {
   Accordion,
@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/accordion";
 import { OfferCard, ServiceCard } from "@/components/site/cards";
 import { BuyButton } from "@/components/site/BuyDialog";
-import { Icon } from "@/components/site/icons";
+import { ServiceArt } from "@/components/site/service-art";
+import { fromPrice, packagePrice } from "@/lib/price";
 
 export const Route = createFileRoute("/services/$slug")({
   loader: async ({ context, params }) => {
@@ -43,39 +44,23 @@ function ServiceDetail() {
     .slice(0, 3);
   const offers = data.offers.filter((o) => o.service_slug === s.slug);
   const fiverr = s.fiverr_url || data.settings.fiverr_url;
-  const price = s.packages[0]?.price_label ?? "Custom quote";
+  const price = fromPrice(s);
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-border">
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr] md:py-16">
+      <section className="border-b border-border">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-[1fr_1.1fr] md:py-14">
           <div>
             <nav className="font-mono text-xs text-muted-foreground" aria-label="Breadcrumb">
               <Link to="/services" className="hover:text-foreground">
                 services
               </Link>{" "}
-              / <span>{category?.name.toLowerCase()}</span> /{" "}
-              <span className="text-primary">{s.slug}</span>
+              / <span>{category?.name.toLowerCase()}</span>
             </nav>
-            <div className="mt-5 flex items-center gap-3">
-              <span className="grid h-12 w-12 place-items-center rounded-lg bg-secondary text-primary">
-                <Icon name={s.icon} className="h-6 w-6" />
-              </span>
-              <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
-                {category?.name}
-              </span>
-            </div>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">{s.name}</h1>
+            <h1 className="mt-4 text-5xl font-extrabold md:text-6xl">{s.name}</h1>
             <p className="mt-3 text-xl text-muted-foreground">{s.tagline}</p>
-            <p className="mt-6 max-w-2xl leading-relaxed">{s.description}</p>
-          </div>
-          <aside className="surface h-fit p-6 md:sticky md:top-24">
-            <p className="eyebrow">Get started</p>
-            <p className="mt-2 text-2xl font-bold">{price}</p>
-            <p className="text-sm text-muted-foreground">
-              Every project is scoped honestly before any commitment.
-            </p>
-            <div className="mt-5 grid gap-2">
+            <p className="mt-6 text-2xl font-bold">{price}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
               <BuyButton
                 name={s.name}
                 price={price}
@@ -83,28 +68,34 @@ function ServiceDetail() {
                 size="lg"
                 variant="primary"
               />
-              <Link
-                to="/contact"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium hover:border-primary/60"
-              >
-                Send a detailed request <ArrowRight className="h-4 w-4" />
+              <Link to="/contact" className="text-sm font-medium underline underline-offset-4">
+                Send a detailed request
               </Link>
               {fiverr && (
                 <a
                   href={fiverr}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-11 items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                  className="text-sm text-muted-foreground underline underline-offset-4"
                 >
-                  Prefer Fiverr? Order there <ExternalLink className="h-3.5 w-3.5" />
+                  Order on Fiverr
                 </a>
               )}
             </div>
-          </aside>
+          </div>
+          <div className="surface overflow-hidden">
+            <ServiceArt
+              slug={s.slug}
+              category={category?.name}
+              thumbnailUrl={s.thumbnail_url}
+              intro
+            />
+          </div>
         </div>
       </section>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14">
+        <p className="max-w-2xl text-lg leading-relaxed">{s.description}</p>
         <div className="grid gap-8 md:grid-cols-2">
           <div>
             <h2 className="text-xl font-bold">What's included</h2>
@@ -151,7 +142,7 @@ function ServiceDetail() {
                   <p className="font-semibold">{p.name}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
                   <p className="mt-4 text-2xl font-bold">
-                    {p.price_amount != null ? `${p.currency} ${p.price_amount}` : p.price_label}
+                    {packagePrice(p)}
                   </p>
                   <p className="font-mono text-xs text-muted-foreground">{p.delivery}</p>
                   <ul className="mt-4 grid flex-1 gap-2 text-sm">
@@ -164,9 +155,7 @@ function ServiceDetail() {
                   </ul>
                   <BuyButton
                     name={`${s.name} · ${p.name}`}
-                    price={
-                      p.price_amount != null ? `${p.currency} ${p.price_amount}` : p.price_label
-                    }
+                    price={packagePrice(p)}
                     fiverrUrl={s.fiverr_url}
                     className="mt-5 h-10 text-sm"
                   />
@@ -203,7 +192,7 @@ function ServiceDetail() {
             <h2 className="text-xl font-bold">Related services</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((r) => (
-                <ServiceCard key={r.slug} service={r} />
+                <ServiceCard key={r.slug} service={r} category={category?.name} />
               ))}
             </div>
           </div>

@@ -4,11 +4,47 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Self-hosted (OFL, see public/fonts). Fallbacks are size-adjusted so text doesn't jump. */
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("/fonts/big-shoulders-display.woff2") format("woff2");
+  font-weight: 700 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Display Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 70.4%;
+  ascent-override: 139.7%;
+  descent-override: 30.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 101.8%;
+  ascent-override: 95.2%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+
 /* Dark, technical: near-black ink, one acid-lime signal colour. */
 
 @theme inline {
-  --font-display: "Big Shoulders Display", "Arial Narrow", ui-sans-serif, sans-serif;
-  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Big Shoulders Display", "Display Fallback", ui-sans-serif, sans-serif;
+  --font-sans: "Instrument Sans", "Sans Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -67,13 +103,13 @@
   --accent: oklch(0.27 0.03 265);
   --accent-foreground: oklch(0.965 0.006 265);
   --destructive: oklch(0.66 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive-foreground: oklch(0.17 0.02 265);
   --success: oklch(0.78 0.17 150);
   --warning: oklch(0.8 0.15 80);
   --whatsapp: oklch(0.72 0.17 150);
   --whatsapp-foreground: oklch(0.16 0.03 150);
   --border: oklch(0.97 0 0 / 12%);
-  --input: oklch(0.97 0 0 / 22%);
+  --input: oklch(0.97 0 0 / 40%);
   --ring: oklch(0.9 0.2 125 / 60%);
   --sidebar: oklch(0.17 0.012 265);
   --sidebar-foreground: oklch(0.965 0.006 265);
@@ -110,10 +146,15 @@ h3 {
   font-family: var(--font-display);
   text-wrap: balance;
 }
-h1,
-h2 {
+h1 {
   text-transform: uppercase;
   letter-spacing: 0.005em;
+}
+
+/* One visible focus ring everywhere, including fields that set outline-none. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px;
 }
 
 @utility shadow-glow {
@@ -149,8 +190,7 @@ h2 {
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-/* Press feedback. Uses the individual `scale` property so it composes with
-   GSAP's inline transform (magnetic buttons) instead of being overridden. */
+/* Press feedback */
 .press {
   transition:
     scale 140ms var(--ease-out),
@@ -172,7 +212,7 @@ h2 {
 }
 .hero-word {
   display: inline-block;
-  animation: word-up 820ms var(--ease-out) backwards;
+  animation: word-up 500ms var(--ease-out) backwards;
   animation-delay: var(--d, 80ms);
 }
 @keyframes word-up {
@@ -181,7 +221,7 @@ h2 {
   }
 }
 .hero-follow {
-  animation: follow-in 640ms var(--ease-out) 620ms backwards;
+  animation: follow-in 300ms var(--ease-out) 200ms backwards;
 }
 @keyframes follow-in {
   from {
@@ -190,7 +230,7 @@ h2 {
   }
 }
 
-/* Hero backdrop: a faint dot grid and a lime light that follows the pointer */
+/* Hero backdrop: a faint dot grid */
 .hero-grid {
   position: absolute;
   inset: 0;
@@ -202,24 +242,6 @@ h2 {
   mask-image: radial-gradient(75% 90% at 50% 0%, #000 20%, transparent 75%);
   pointer-events: none;
 }
-.hero-glow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 680px;
-  height: 680px;
-  margin: -340px 0 0 -340px;
-  border-radius: 9999px;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklch, var(--primary) 20%, transparent),
-    transparent
-  );
-  transform: translate(68vw, 180px);
-  pointer-events: none;
-  will-change: transform;
-}
-
 /* Availability dot with a slow sonar ping */
 .status-dot {
   position: relative;
@@ -245,17 +267,6 @@ h2 {
     transform: scale(3.2);
     opacity: 0;
   }
-}
-
-/* Skills ticker: x is driven by GSAP so scroll speed can push it */
-.ticker {
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-}
-.ticker-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
 }
 
 /* Rows: the rule is drawn as the row scrolls in; the title slides on hover */
@@ -318,10 +329,10 @@ h2 {
 /* Route changes: old page fades fast, new page rises in */
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
-    animation: vt-out 160ms ease-in both;
+    animation: vt-out 120ms var(--ease-out) both;
   }
   ::view-transition-new(root) {
-    animation: vt-in 380ms var(--ease-out) 60ms both;
+    animation: vt-in 180ms var(--ease-out) both;
   }
   @keyframes vt-out {
     to {
@@ -331,7 +342,7 @@ h2 {
   @keyframes vt-in {
     from {
       opacity: 0;
-      transform: translateY(16px);
+      transform: translateY(8px);
     }
   }
 }
@@ -347,16 +358,6 @@ h2 {
   .status-dot::after {
     animation: none;
   }
-  .ticker {
-    mask-image: none;
-  }
-  .ticker-track {
-    flex-wrap: wrap;
-    width: auto;
-  }
-  .ticker-track [aria-hidden="true"] {
-    display: none;
-  }
   .press:active {
     scale: none;
   }
@@ -370,4 +371,156 @@ h2 {
       opacity: 0;
     }
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Service art. Rest state below; the same "active" state is reached by hover
+   (real mouse), by the detail-page intro, and statically on touch.
+   --------------------------------------------------------------------------- */
+.art {
+  font-family: var(--font-mono);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art text { stroke: none; }
+.art .f-fg { fill: var(--foreground); }
+.art .f-mu { fill: oklch(0.66 0.02 265); }
+.art .f-ac { fill: var(--primary); }
+.art .f-lime { fill: var(--primary); }
+.art .f-on { fill: var(--primary-foreground); }
+.art .f-bg { fill: var(--background); }
+.art .f-panel { fill: var(--card); }
+.art .s-fg { stroke: var(--foreground); }
+.art .s-mu { stroke: oklch(0.6 0.02 265); }
+.art .s-faint { stroke: oklch(0.38 0.02 265); }
+.art .s-ac { stroke: var(--primary); }
+.art .s-bg { stroke: var(--background); }
+
+.art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
+  transition:
+    transform 240ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    stroke-dashoffset 260ms var(--ease-out);
+}
+.art .a-pop { opacity: 0; transform: scale(0.8); transform-box: fill-box; transform-origin: center; }
+.art .a-in { opacity: 0; }
+.art .a-draw { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.art .a-grow { transform: scaleX(0.12); transform-box: fill-box; transform-origin: left; }
+.art .a-grow { transition-duration: 300ms; }
+.art .a-type { transition-duration: 60ms; }
+
+.svc { transition: border-color 160ms ease, transform 200ms var(--ease-out); }
+.svc-arrow { transition: transform 200ms var(--ease-out); }
+
+@media (hover: hover) and (pointer: fine) {
+  .svc:hover { border-color: var(--primary); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .svc:hover { transform: translateY(-4px); }
+  .svc:hover .svc-arrow { transform: translateX(4px); }
+}
+
+/* Delays apply on the way in only, so leaving reverses at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .svc:hover .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow), .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow),
+  .art.is-on :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
+    transition-delay: var(--d, 0ms);
+  }
+  .svc:hover .art .a-press,
+  .svc:hover .art .a-move,
+  .art.is-on .a-press,
+  .art.is-on .a-move {
+    transform: translate(var(--x, 0px), var(--y, 0px));
+  }
+  .svc:hover .art .a-lift,
+  .art.is-on .a-lift {
+    transform: translateY(-8px);
+  }
+  .svc:hover .art .a-pop,
+  .art.is-on .a-pop {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .svc:hover .art .a-in,
+  .art.is-on .a-in {
+    opacity: 1;
+  }
+  .svc:hover .art .a-out,
+  .art.is-on .a-out {
+    opacity: 0;
+  }
+  .svc:hover .art .a-draw,
+  .art.is-on .a-draw {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  .svc:hover .art .a-grow,
+  .art.is-on .a-grow {
+    transform: scaleX(1);
+  }
+  .art.art-intro :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow):not(.a-type) {
+    transition-duration: 420ms;
+  }
+}
+
+/* Touch: no hover on phones, so cards show the finished state. */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .svc .art .a-press,
+  .svc .art .a-move {
+    transform: translate(var(--x, 0px), var(--y, 0px));
+  }
+  .svc .art .a-lift {
+    transform: translateY(-8px);
+  }
+  .svc .art .a-pop {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .svc .art .a-in {
+    opacity: 1;
+  }
+  .svc .art .a-out {
+    opacity: 0;
+  }
+  .svc .art .a-draw {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  .svc .art .a-grow {
+    transform: scaleX(1);
+  }
+}
+
+/* Reduced motion: finished state, nothing moves; hover only changes colour. */
+@media (prefers-reduced-motion: reduce) {
+  .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
+    transition: none;
+  }
+  .art .a-press,
+  .art .a-move {
+    transform: translate(var(--x, 0px), var(--y, 0px));
+  }
+  .art .a-lift {
+    transform: translateY(-8px);
+  }
+  .art .a-pop {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .art .a-in {
+    opacity: 1;
+  }
+  .art .a-out {
+    opacity: 0;
+  }
+  .art .a-draw {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  .art .a-grow {
+    transform: scaleX(1);
+  }
+  .art .a-lift { transform: none; }
 }

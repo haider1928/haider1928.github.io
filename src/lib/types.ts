@@ -34,6 +34,7 @@ export type Service = {
   process: ProcessStep[];
   purpose_keys: string[];
   fiverr_url: string | null;
+  thumbnail_url?: string | null;
   featured: boolean;
   sort_order: number;
   packages: ServicePackage[];
@@ -68,6 +69,12 @@ export type Project = {
   live_url: string | null;
   featured: boolean;
   sort_order: number;
+  // Case study. Screenshots are image URLs, for example "/projects/skillbridge-1.png".
+  problem?: string;
+  built?: string;
+  stack?: string[];
+  result?: string;
+  screenshots?: string[];
 };
 
 export type Achievement = {

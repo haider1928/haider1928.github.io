@@ -91,7 +91,7 @@ export function SiteFooter() {
         </div>
       </div>
       <p className="border-t border-border py-6 text-center font-mono text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Haider Mohsin. Built with care in Lahore.
+        © {new Date().getFullYear()} Haider Mohsin.
       </p>
     </footer>
   );

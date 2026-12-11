@@ -10,7 +10,7 @@ import {
   seedSettings,
   seedSocials,
 } from "./seed";
-import type { Faq, FormQuestion, Purpose, Service, ServicePackage, SiteContent } from "./types";
+import type { Faq, FormQuestion, Project, Purpose, Service, ServicePackage, SiteContent } from "./types";
 
 type Published = { published?: boolean };
 type DbService = Omit<Service, "packages" | "faqs"> & {
@@ -75,7 +75,17 @@ async function loadContent(): Promise<SiteContent> {
         }))
         .sort(bySort),
       offers: (offers.data ?? []).sort(bySort),
-      projects: (projects.data ?? []).sort(bySort),
+      // Rows saved before the case-study columns existed borrow the starter text.
+      projects: ((projects.data ?? []) as Project[]).sort(bySort).map((p) => {
+        const seed = seedProjects.find((x) => x.slug === p.slug);
+        return {
+          ...p,
+          problem: p.problem || seed?.problem || "",
+          built: p.built || seed?.built || "",
+          stack: p.stack?.length ? p.stack : (seed?.stack ?? []),
+          result: p.result || seed?.result || "",
+        };
+      }),
       achievements: (achievements.data ?? []).sort(bySort),
       socials: (socials.data ?? []).sort(bySort),
       purposes: (purposes.data ?? [])

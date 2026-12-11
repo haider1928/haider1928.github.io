@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Tag } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Tag } from "lucide-react";
 import type { Offer, Project, Service } from "@/lib/types";
 import { BuyButton } from "./BuyDialog";
-import { Icon } from "./icons";
+import { ServiceArt } from "./service-art";
+import { fromPrice } from "@/lib/price";
 
 export const statusLabel: Record<string, string> = {
   live: "Live",
@@ -15,45 +16,42 @@ export function ServiceCard({
   service,
   category,
   highlight,
+  wide,
 }: {
   service: Service;
   category?: string | undefined;
   highlight?: boolean | undefined;
+  wide?: boolean | undefined;
 }) {
-  const price = service.packages[0]?.price_label ?? "Custom quote";
+  const price = fromPrice(service);
   return (
     <div
-      className={`surface lift group relative flex flex-col p-5 ${highlight ? "shadow-glow" : ""}`}
+      className={`svc surface relative flex h-full flex-col overflow-hidden ${wide ? "md:grid md:grid-cols-[1.4fr_1fr]" : ""} ${highlight ? "shadow-glow" : ""}`}
     >
-      {/* Stretched link: the whole card opens the service, except the Buy row. */}
-      <Link
-        to="/services/$slug"
-        params={{ slug: service.slug }}
-        className="flex flex-1 flex-col after:absolute after:inset-0 after:content-['']"
-      >
-        <div className="flex items-start justify-between">
-          <span className="grid h-11 w-11 place-items-center rounded-lg bg-secondary text-primary">
-            <Icon name={service.icon} className="h-5 w-5" />
-          </span>
-          {highlight ? (
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary">
-              For you
-            </span>
-          ) : (
-            <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
-          )}
+      <ServiceArt slug={service.slug} category={category} thumbnailUrl={service.thumbnail_url} />
+      <div className="flex flex-1 flex-col p-5">
+        {highlight && <p className="mb-1 text-sm font-semibold text-primary">For you</p>}
+        <h3 className="text-2xl font-bold">
+          {/* Stretched link: the whole card opens the service, except Buy. */}
+          <Link
+            to="/services/$slug"
+            params={{ slug: service.slug }}
+            className="after:absolute after:inset-0 after:content-['']"
+          >
+            {service.name}{" "}
+            <ArrowRight className="svc-arrow inline h-5 w-5 text-primary" aria-hidden />
+          </Link>
+        </h3>
+        <p className="mt-1.5 flex-1 text-muted-foreground">{service.tagline}</p>
+        <div className="mt-5 flex items-center justify-between gap-2">
+          <span className="font-semibold">{price}</span>
+          <BuyButton
+            name={service.name}
+            price={price}
+            fiverrUrl={service.fiverr_url}
+            className="relative z-10"
+          />
         </div>
-        {category && (
-          <p className="mt-4 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-            {category}
-          </p>
-        )}
-        <h3 className="mt-1 text-lg font-semibold">{service.name}</h3>
-        <p className="mt-1.5 flex-1 text-sm text-muted-foreground">{service.tagline}</p>
-      </Link>
-      <div className="relative z-10 mt-5 flex items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">{price}</span>
-        <BuyButton name={service.name} price={price} fiverrUrl={service.fiverr_url} />
       </div>
     </div>
   );
@@ -120,6 +118,20 @@ export function ProjectCard({
       </div>
     </Link>
   );
+}
+
+/** Screenshots at their own size, shrinking only when the screen is narrower. */
+export function Screenshots({ project, limit }: { project: Project; limit?: number }) {
+  const shots = (project.screenshots ?? []).slice(0, limit);
+  return shots.map((src, i) => (
+    <img
+      key={src}
+      src={src}
+      alt={`${project.title} screenshot ${i + 1}`}
+      loading="lazy"
+      className="h-auto w-auto max-w-full rounded-lg border border-border"
+    />
+  ));
 }
 
 export function PageHeader({

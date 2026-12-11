@@ -9,18 +9,19 @@ Notes: Cloudflare also builds non-main branches and runs `wrangler deploy`, so b
 The site's Supabase project (niddkmbgbhqjfpwrhviu) is not reachable from the owner's Claude connector.
 
 ## Done
-- [x] Light redesign, no auto popup, 6 new services + category, showcase section (home + /projects)
-- [x] /portal: Google / password / email-link sign-in (session persists), roadmap with stages and subtasks, orders
-- [x] /admin tabs: requests, projects (AI roadmap, thumbnail upload, public toggle), client accounts, orders
-- [x] "Ask AI" assistant with service suggestions + Openverse reference photos; Gemini multi-key/model fallback
-- [x] SQL in supabase/setup.sql (generator: scripts/gen-sql.ts)
+- [x] Client portal, admin, AI roadmap, assistant, orders (earlier agents)
+- [x] Dec 11: hero/header/footer/transition fixes, self-hosted fonts (public/fonts), focus rings and contrast
+- [x] Service art (src/components/site/service-art), new services and detail pages
+- [x] Package prices (PRICES in src/lib/seed.ts), case-study pages, Gemini fallback tests, rate limit
 
-## Waiting on owner (see SETUP.md top section)
-Run SQL, add GEMINI_API_KEYS secret, set Supabase redirect URLs / Google provider, payment details.
+## Waiting on owner
+- Confirm the prices and package contents, then run supabase/upgrade-2026-12.sql
+- Project screenshots: add files to public/projects/ and put their paths in projects.screenshots
+- GEMINI_API_KEYS secret; Supabase Google provider, email confirmation, URLs (redirect: https://haidermohsin.com/**)
+- Create the admin account
 
 ## Remaining
-- [ ] Let clients change the temporary password in /portal
-- [ ] End-to-end test of sign-in, orders, admin and AI after the owner's setup (never run yet)
-- [ ] Visual check on phone and desktop; restyle pass on contact, services, achievements pages
-- [ ] Online payment gateway (none yet; orders are manual). Email notification on new order
-- [ ] `bun run typecheck && bun run test` (could not run: no packages in the agent sandbox)
+- [ ] `npx tsc -b`, `npx vitest run`, `npx vite build` (no packages in the agent sandbox)
+- [ ] Look at the real pages at 1440px and 390px
+- [ ] Test sign-in, orders and admin with real accounts (there are no users yet)
+- [ ] Let clients change their temporary password; payment gateway; email on new order

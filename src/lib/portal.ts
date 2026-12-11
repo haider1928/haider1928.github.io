@@ -37,4 +37,7 @@ export function percent(tasks: Task[]) {
   return tasks.length ? Math.round((tasks.filter((t) => t.done).length / tasks.length) * 100) : 0;
 }
 
+export const statusFor = (progress: number): ClientProject["status"] =>
+  progress >= 100 ? "completed" : progress > 0 ? "in_progress" : "planning";
+
 export const overall = (t: Timeline) => percent(t.stages.flatMap((s) => s.tasks));

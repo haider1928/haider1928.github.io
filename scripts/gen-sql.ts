@@ -15,6 +15,14 @@ const ins = (table: string, cols: string[], rows: readonly object[], conflict: s
     ? `insert into public.${table} (${cols.join(",")}) values\n${rows.map((r) => `  (${cols.map((c) => q((r as Record<string, unknown>)[c])).join(",")})`).join(",\n")}\non conflict (${conflict}) do nothing;\n`
     : "";
 
+const columns = `alter table public.services add column if not exists thumbnail_url text;
+alter table public.projects add column if not exists problem text not null default '';
+alter table public.projects add column if not exists built text not null default '';
+alter table public.projects add column if not exists stack text[] not null default '{}';
+alter table public.projects add column if not exists result text not null default '';
+alter table public.projects add column if not exists screenshots text[] not null default '{}';
+`;
+
 const schema = `-- haidermohsin.com — full Supabase setup. Safe to re-run.
 -- Paste into Supabase → SQL Editor → Run.
 
@@ -28,8 +36,11 @@ create table if not exists public.admin_emails (email text primary key);
 insert into public.admin_emails (email) values ('hello@haidermohsin.com') on conflict do nothing;
 
 create or replace function public.is_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.admin_emails where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')))
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.admin_emails a
+    join auth.users u on lower(u.email) = lower(a.email)
+    where u.id = (select auth.uid()) and u.email_confirmed_at is not null)
 $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
@@ -204,6 +215,8 @@ drop policy if exists thumbnails_admin on storage.objects;
 create policy thumbnails_admin on storage.objects for all to authenticated
   using (bucket_id = 'thumbnails' and public.is_admin()) with check (bucket_id = 'thumbnails' and public.is_admin());
 
+-- Columns added Dec 2026
+${columns}
 -- Seed data ----------------------------------------------------------------
 `;
 
@@ -269,6 +282,10 @@ seed += ins(
 seed += ins(
   "projects",
   [
+    "problem",
+    "built",
+    "stack",
+    "result",
     "slug",
     "title",
     "summary",
@@ -324,3 +341,35 @@ insert into public.site_settings (key, value) values ('payment_instructions', ''
 const out = (schema + seed + fixes).replace(/array\[\]::text\[\]/g, "'{}'::text[]");
 writeFileSync("supabase/setup.sql", out);
 console.log("wrote supabase/setup.sql", out.length);
+
+// Upgrade for a database that is already seeded: new services, real prices, case studies.
+const cat = S.seedCategories.find((c) => c.slug === "business-websites")!;
+let up = `-- haidermohsin.com catalog upgrade (Dec 2026). Run once in Supabase -> SQL Editor.
+-- CHECK THE PRICES FIRST: they are proposals. Re-running resets them to these values.
+begin;
+${columns}`;
+up += ins("categories", ["slug", "name", "description", "icon", "sort_order"], [cat], "slug");
+up += ins(
+  "services",
+  ["slug", "category_slug", "name", "tagline", "summary", "description", "icon", "includes", "audience", "process", "purpose_keys", "fiverr_url", "featured", "sort_order"],
+  S.seedServices,
+  "slug",
+);
+for (const s of S.seedServices) {
+  const sid = `(select id from public.services where slug = ${q(s.slug)})`;
+  // Drop old unpriced packages that the new list replaces.
+  up += `delete from public.service_packages where service_id = ${sid} and price_amount is null and name not in (${s.packages.map((p) => q(p.name)).join(",")});\n`;
+  for (const p of s.packages)
+    up += `insert into public.service_packages (service_id,name,description,price_label,price_amount,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do update set description = excluded.description, price_label = excluded.price_label, price_amount = excluded.price_amount, delivery = excluded.delivery, features = excluded.features, sort_order = excluded.sort_order;\n`;
+}
+up += ins(
+  "projects",
+  ["slug", "title", "summary", "description", "status", "tags", "highlights", "purpose_keys", "repo_url", "live_url", "featured", "sort_order", "problem", "built", "stack", "result"],
+  S.seedProjects,
+  "slug",
+);
+for (const p of S.seedProjects)
+  up += `update public.projects set problem = ${q(p.problem)}, built = ${q(p.built)}, stack = ${q(p.stack)}, result = ${q(p.result)} where slug = ${q(p.slug)} and problem = '';\n`;
+up += "commit;\n";
+writeFileSync("supabase/upgrade-2026-12.sql", up.replace(/array\[\]::text\[\]/g, "'{}'::text[]"));
+console.log("wrote supabase/upgrade-2026-12.sql", up.length);
