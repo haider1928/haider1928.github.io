@@ -285,8 +285,10 @@ function ClientsOrders() {
         />
         <input
           className={input}
+          type="password"
           placeholder="Temporary password (8+ characters)"
           aria-label="Temporary password"
+          autoComplete="new-password"
           minLength={8}
           required
           value={password}

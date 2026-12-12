@@ -19,7 +19,13 @@ The site's Supabase project is niddkmbgbhqjfpwrhviu.
       (src/lib/skills.ts); detail page entrance, hero shield follows a mouse.
 - Cloudflare built and deployed 1ba34ae successfully. The Supabase connector can now reach the project.
 - Checked Dec 12: supabase/upgrade-2026-12.sql and copy-2026-12-11.sql have NOT been run (no package has a price).
-- Not run: tsc -b, vitest, vite build (agent had no packages). Real pages not viewed.
+- Not run at the time: tsc -b, vitest, vite build (agent had no packages). These were run in Part E.
+
+## Dec 12 (Part E)
+- [x] Mask temporary client passwords in the Admin Panel and document server-only Gemini environment variables in `.env.example`.
+- [x] `bun run typecheck`, `bun run test` (6 files, 20 tests), `bun run build`, and the Impeccable changed-UI detector passed.
+- [x] Read-only Supabase check: project is healthy; `admin_emails` currently has 0 rows, so no account is allow-listed as admin yet. No production data or auth settings were changed.
+- Supabase security advisor warns about public execution of `is_admin()` and `showcase()` and disabled leaked-password protection. Review these settings before production account testing.
 
 ## Waiting on owner
 - Confirm the prices and package contents, then run supabase/upgrade-2026-12.sql
