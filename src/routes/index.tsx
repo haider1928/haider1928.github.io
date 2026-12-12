@@ -9,6 +9,8 @@ import { HeroScene } from "@/components/site/hero/HeroScene";
 import { ProjectArt } from "@/components/site/ProjectArt";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
+import { groupSkills } from "@/lib/skills";
+import { offerAccent } from "@/lib/palette";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -53,10 +55,7 @@ function Home() {
     .sort((a, b) => Number(match(b.purpose_keys)) - Number(match(a.purpose_keys)))
     .slice(0, 3);
   const projects = data.projects.filter((x) => x.featured);
-  const skills = (s.skills ?? "")
-    .split(",")
-    .map((k) => k.trim())
-    .filter(Boolean);
+  const skills = groupSkills(s.skills);
   const heroWords = s.hero_title.split(" ");
 
   return (
@@ -112,12 +111,21 @@ function Home() {
       </section>
 
       {skills.length > 0 && (
-        <p
+        <dl
           aria-label="Skills"
-          className="mx-auto max-w-6xl border-y border-border px-4 py-3 font-mono text-sm text-muted-foreground"
+          className="mx-auto grid max-w-6xl gap-4 border-y border-border px-4 py-5 md:grid-cols-3 md:gap-8"
         >
-          {skills.join(" · ")}
-        </p>
+          {skills.map((g) => (
+            <div key={g.name} className="border-l-2 pl-3" style={{ borderColor: g.color }}>
+              <dt className="font-display text-2xl font-extrabold" style={{ color: g.color }}>
+                {g.name}
+              </dt>
+              <dd className="mt-1 font-mono text-sm leading-relaxed text-muted-foreground">
+                {g.items.join(" · ")}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
 
       <Showcase />
@@ -171,10 +179,14 @@ function Home() {
 
       {offers.length > 0 && (
         <Section title="Current offers" link={{ to: "/offers", label: "All offers" }}>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3">
             {offers.map((o) => (
               <div key={o.slug} data-card>
-                <OfferCard offer={o} highlight={match(o.purpose_keys)} />
+                <OfferCard
+                  offer={o}
+                  accent={offerAccent(o.service_slug, data.services)}
+                  highlight={match(o.purpose_keys)}
+                />
               </div>
             ))}
           </div>

@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { contentQuery } from "@/lib/content";
 import { useVisitor } from "@/lib/visitor";
 import { EmptyState, OfferCard, PageHeader } from "@/components/site/cards";
+import { offerAccent } from "@/lib/palette";
 
 export const Route = createFileRoute("/offers")({
   head: () => ({
@@ -33,11 +34,12 @@ function Offers() {
       </PageHeader>
       <div className="mx-auto max-w-6xl px-4 py-10">
         {data.offers.length ? (
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3">
             {data.offers.map((o) => (
               <OfferCard
                 key={o.slug}
                 offer={o}
+                accent={offerAccent(o.service_slug, data.services)}
                 highlight={!!purpose && o.purpose_keys.includes(purpose)}
               />
             ))}

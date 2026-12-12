@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Tag } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import type { Offer, Project, Service } from "@/lib/types";
 import { BuyButton } from "./BuyDialog";
 import { ServiceArt } from "./service-art";
@@ -63,25 +63,41 @@ export function ServiceCard({
   );
 }
 
-export function OfferCard({ offer, highlight }: { offer: Offer; highlight?: boolean | undefined }) {
+/** A torn ticket: coloured stub, perforation, then the deal. Shows an end date only if one is set. */
+export function OfferCard({
+  offer,
+  accent,
+  highlight,
+}: {
+  offer: Offer;
+  accent: string;
+  highlight?: boolean | undefined;
+}) {
   const href = offer.service_slug ? `/services/${offer.service_slug}` : "/contact";
   return (
     <div
-      className={`surface relative flex flex-col overflow-hidden p-5 ${highlight ? "shadow-glow" : ""}`}
+      className={`ticket surface ${highlight ? "shadow-glow" : ""}`}
+      style={{ "--cat": accent } as React.CSSProperties}
     >
-      <span className="inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
-        <Tag className="h-3 w-3" /> {offer.badge}
-      </span>
-      <h3 className="mt-3 text-lg font-semibold">{offer.title}</h3>
-      <p className="mt-1.5 flex-1 text-sm text-muted-foreground">{offer.description}</p>
-      {offer.ends_at && (
-        <p className="mt-3 font-mono text-xs text-warning">
-          Ends {new Date(offer.ends_at).toLocaleDateString()}
-        </p>
-      )}
+      <p className="ticket-stub font-display text-3xl font-extrabold">{offer.badge}</p>
+      <div className="ticket-body">
+        <h3 className="text-lg font-semibold">{offer.title}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{offer.description}</p>
+        {offer.ends_at && (
+          <p className="mt-2 font-mono text-xs text-warning">
+            Ends{" "}
+            {new Date(offer.ends_at).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "Asia/Karachi",
+            })}
+          </p>
+        )}
+      </div>
       <a
         href={href}
-        className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+        className="ticket-cta inline-flex items-center gap-1 text-sm font-semibold hover:underline"
       >
         {offer.cta_label} <ArrowUpRight className="h-4 w-4" />
       </a>

@@ -9,3 +9,9 @@ const BY_CATEGORY: Record<string, string> = {
 
 export const accentFor = (categorySlug?: string | null) =>
   (categorySlug && BY_CATEGORY[categorySlug]) || "var(--primary)";
+
+/** An offer takes the colour of the service it discounts. */
+export const offerAccent = (
+  serviceSlug: string | null,
+  services: { slug: string; category_slug: string }[],
+) => accentFor(services.find((s) => s.slug === serviceSlug)?.category_slug);

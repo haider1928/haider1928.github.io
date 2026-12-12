@@ -81,6 +81,28 @@ export function HeroScene() {
           loop.kill();
         };
       });
+      // The shield leans a few units toward a mouse pointer.
+      mm.add(`${MOTION_OK} and (hover: hover) and (pointer: fine)`, () => {
+        const shield = svg.querySelector("[data-shield]");
+        if (!shield) return undefined;
+        const x = gsap.quickTo(shield, "x", { duration: 0.25, ease: "power3.out" });
+        const y = gsap.quickTo(shield, "y", { duration: 0.25, ease: "power3.out" });
+        const move = (e: PointerEvent) => {
+          const r = svg.getBoundingClientRect();
+          x(((e.clientX - r.left) / r.width - 0.5) * 16);
+          y(((e.clientY - r.top) / r.height - 0.5) * 12);
+        };
+        const leave = () => {
+          x(0);
+          y(0);
+        };
+        svg.addEventListener("pointermove", move);
+        svg.addEventListener("pointerleave", leave);
+        return () => {
+          svg.removeEventListener("pointermove", move);
+          svg.removeEventListener("pointerleave", leave);
+        };
+      });
     },
     { scope: ref },
   );

@@ -6,6 +6,7 @@ import { contentQuery } from "@/lib/content";
 import { useVisitor } from "@/lib/visitor";
 import { useCardReveal } from "@/components/site/useCardReveal";
 import { EmptyState, OfferCard, PageHeader, ServiceCard } from "@/components/site/cards";
+import { offerAccent } from "@/lib/palette";
 
 export const Route = createFileRoute("/services/")({
   head: () => ({
@@ -119,9 +120,13 @@ function Services() {
         {data.offers.length > 0 && (
           <div className="mt-16">
             <h2 className="mb-5 text-2xl font-bold">Current offers</h2>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-3">
               {data.offers.map((o) => (
-                <OfferCard key={o.slug} offer={o} />
+                <OfferCard
+                  key={o.slug}
+                  offer={o}
+                  accent={offerAccent(o.service_slug, data.services)}
+                />
               ))}
             </div>
           </div>

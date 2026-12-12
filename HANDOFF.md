@@ -6,13 +6,20 @@ buy services, more categorised services, remove AI-slop look. Push to `main` (Cl
 haidermohsin.com). Do not rewrite git history (Lovable sync). Keep this file current.
 
 Notes: Cloudflare also builds non-main branches and runs `wrangler deploy`, so branches are NOT safe previews.
-The site's Supabase project (niddkmbgbhqjfpwrhviu) is not reachable from the owner's Claude connector.
+The site's Supabase project is niddkmbgbhqjfpwrhviu.
 
 ## Done
 - [x] Client portal, admin, AI roadmap, assistant, orders (earlier agents)
 - [x] Dec 11: hero/header/footer/transition fixes, self-hosted fonts (public/fonts), focus rings and contrast
 - [x] Service art (src/components/site/service-art), new services and detail pages
 - [x] Package prices (PRICES in src/lib/seed.ts), case-study pages, Gemini fallback tests, rate limit
+
+## Dec 12 (Part D)
+- [x] Category colour on service detail header and on portal/admin timeline rings; offer tickets; skills grouped
+      (src/lib/skills.ts); detail page entrance, hero shield follows a mouse.
+- Cloudflare built and deployed 1ba34ae successfully. The Supabase connector can now reach the project.
+- Checked Dec 12: supabase/upgrade-2026-12.sql and copy-2026-12-11.sql have NOT been run (no package has a price).
+- Not run: tsc -b, vitest, vite build (agent had no packages). Real pages not viewed.
 
 ## Waiting on owner
 - Confirm the prices and package contents, then run supabase/upgrade-2026-12.sql

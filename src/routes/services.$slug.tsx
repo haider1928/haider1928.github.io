@@ -12,6 +12,7 @@ import { OfferCard, ServiceCard } from "@/components/site/cards";
 import { BuyButton } from "@/components/site/BuyDialog";
 import { ServiceArt } from "@/components/site/service-art";
 import { fromPrice, packagePrice } from "@/lib/price";
+import { accentFor, offerAccent } from "@/lib/palette";
 
 export const Route = createFileRoute("/services/$slug")({
   loader: async ({ context, params }) => {
@@ -45,22 +46,30 @@ function ServiceDetail() {
   const offers = data.offers.filter((o) => o.service_slug === s.slug);
   const fiverr = s.fiverr_url || data.settings.fiverr_url;
   const price = fromPrice(s);
+  const accent = accentFor(s.category_slug);
 
   return (
-    <>
-      <section className="border-b border-border">
+    <div style={{ "--cat": accent } as React.CSSProperties}>
+      <section key={s.slug} className="cat-band">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-[1fr_1.1fr] md:py-14">
           <div>
-            <nav className="font-mono text-xs text-muted-foreground" aria-label="Breadcrumb">
+            <nav className="rise font-mono text-xs text-muted-foreground" aria-label="Breadcrumb">
               <Link to="/services" className="hover:text-foreground">
                 services
               </Link>{" "}
               / <span>{category?.name.toLowerCase()}</span>
             </nav>
-            <h1 className="mt-4 text-5xl font-extrabold md:text-6xl">{s.name}</h1>
-            <p className="mt-3 text-xl text-muted-foreground">{s.tagline}</p>
-            <p className="mt-6 text-2xl font-bold">{price}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <h1 className="rise mt-4 text-5xl font-extrabold md:text-6xl">{s.name}</h1>
+            <p className="rise mt-3 text-xl text-muted-foreground" style={{ animationDelay: "40ms" }}>
+              {s.tagline}
+            </p>
+            <p className="rise mt-6 text-2xl font-bold" style={{ animationDelay: "80ms" }}>
+              {price}
+            </p>
+            <div
+              className="rise mt-4 flex flex-wrap items-center gap-x-6 gap-y-3"
+              style={{ animationDelay: "80ms" }}
+            >
               <BuyButton
                 name={s.name}
                 price={price}
@@ -83,11 +92,12 @@ function ServiceDetail() {
               )}
             </div>
           </div>
-          <div className="surface overflow-hidden">
+          <div className="rise surface overflow-hidden" style={{ animationDelay: "40ms" }}>
             <ServiceArt
               slug={s.slug}
               category={category?.name}
               thumbnailUrl={s.thumbnail_url}
+              accent={accent}
               intro
             />
           </div>
@@ -102,7 +112,7 @@ function ServiceDetail() {
             <ul className="mt-4 grid gap-2.5">
               {s.includes.map((i) => (
                 <li key={i} className="flex gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-(--cat)" />
                   {i}
                 </li>
               ))}
@@ -125,7 +135,7 @@ function ServiceDetail() {
           <ol className="mt-4 grid gap-3 md:grid-cols-4">
             {s.process.map((p, i) => (
               <li key={p.title} className="surface p-5">
-                <span className="font-mono text-sm text-primary">0{i + 1}</span>
+                <span className="font-mono text-sm text-(--cat)">0{i + 1}</span>
                 <p className="mt-2 font-semibold">{p.title}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{p.body}</p>
               </li>
@@ -148,7 +158,7 @@ function ServiceDetail() {
                   <ul className="mt-4 grid flex-1 gap-2 text-sm">
                     {p.features.map((f) => (
                       <li key={f} className="flex gap-2">
-                        <Check className="h-4 w-4 text-primary" />
+                        <Check className="h-4 w-4 text-(--cat)" />
                         {f}
                       </li>
                     ))}
@@ -166,9 +176,14 @@ function ServiceDetail() {
         )}
 
         {offers.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-3">
             {offers.map((o) => (
-              <OfferCard key={o.slug} offer={o} highlight />
+              <OfferCard
+                key={o.slug}
+                offer={o}
+                accent={offerAccent(o.service_slug, data.services)}
+                highlight
+              />
             ))}
           </div>
         )}
@@ -198,6 +213,6 @@ function ServiceDetail() {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
