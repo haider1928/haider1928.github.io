@@ -19,13 +19,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Hire Haider Mohsin for web development, security testing, automation, agentic AI and Python lessons. Based in Lahore, working worldwide.",
+          "Hire Haider Mohsin for connected web apps, AI agents, booking systems, automation and SaaS development. Built for real businesses worldwide.",
       },
       { property: "og:title", content: "Haider Mohsin — Developer & Security Practitioner" },
       {
         property: "og:description",
         content:
-          "Web development, security testing, AI agents, automation and Python lessons. Fixed-price packages.",
+          "Connected websites, SaaS products, AI agents and business automation. Built personally by Haider Mohsin.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -91,17 +91,13 @@ function Home() {
             </p>
             <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
-                to="/services"
+                to="/assistant"
                 className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
               >
-                Browse services <ArrowRight className="nudge-arrow h-4 w-4" />
+                Try the AI advisor <ArrowRight className="nudge-arrow h-4 w-4" />
               </Link>
-              <Link to="/assistant" className="font-medium underline underline-offset-4">
-                Ask the AI
-              </Link>
-              <Link to="/contact" className="font-medium underline underline-offset-4">
-                Start a request
-              </Link>
+              <Link to="/services" className="font-medium underline underline-offset-4">Browse services</Link>
+              <Link to="/contact" className="font-medium underline underline-offset-4">Start a project</Link>
             </div>
           </div>
           <div className="mx-auto w-full max-w-md md:max-w-none">

@@ -1,19 +1,15 @@
 import { useRef } from "react";
 import { gsap, ScrollTrigger, useGSAP, MOTION_OK } from "@/lib/motion";
 
-const LOGS = [
-  "GET /admin → 403",
-  "' OR 1=1 -- → blocked",
-  "POST /login ×900 → 429",
-  "GET /.env → 404",
+const stations = [
+  { label: "WEB", x: 62, y: 118, color: "var(--c-web)" },
+  { label: "AI", x: 270, y: 78, color: "var(--primary)" },
+  { label: "SOCIAL", x: 462, y: 118, color: "var(--c-ai)" },
+  { label: "BOOKING", x: 62, y: 286, color: "var(--c-sec)" },
+  { label: "PAYMENTS", x: 270, y: 326, color: "var(--c-learn)" },
+  { label: "CRM", x: 462, y: 286, color: "var(--c-dev)" },
 ];
-const PACKET_Y = [152, 186, 220, 250];
-const fill = (v: string) => ({ fill: v });
 
-/**
- * "Ships. Holds." as a picture: a shop site assembles itself, then hostile requests
- * hit a shield and are logged. Without JS or with reduced motion it shows the finished frame.
- */
 export function HeroScene() {
   const ref = useRef<SVGSVGElement>(null);
 
@@ -24,48 +20,30 @@ export function HeroScene() {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const q = gsap.utils.selector(svg);
-        const blocks = q("[data-b]");
-        const shield = q("[data-shield]");
-        const packets = q("[data-p]");
-        const rings = q("[data-r]");
-        const logs = q("[data-l]");
-        gsap.set(blocks, { y: -22, autoAlpha: 0 });
-        gsap.set(shield, { scale: 0.82, autoAlpha: 0, transformOrigin: "50% 50%" });
-        gsap.set([...packets, ...rings, ...logs], { autoAlpha: 0 });
+        const nodes = q("[data-node]");
+        const pulses = q("[data-pulse]");
+        gsap.set(nodes, { scale: 0.88, transformOrigin: "50% 50%", autoAlpha: 0 });
+        gsap.set(pulses, { scale: 0.5, transformOrigin: "50% 50%", autoAlpha: 0 });
 
-        const loop = gsap.timeline({ repeat: -1, repeatDelay: 0.9, paused: true });
-        packets.forEach((p, i) => {
-          const t = i * 0.95;
-          loop
-            .set(p, { x: 0, scale: 1 }, t)
-            .to(p, { autoAlpha: 1, duration: 0.12 }, t)
-            .to(p, { x: -84, duration: 0.5, ease: "power2.in" }, t + 0.05)
-            .to(p, { autoAlpha: 0, scale: 0.3, duration: 0.16 }, t + 0.55)
-            .fromTo(
-              rings[i] ?? p,
-              { scale: 0.4, autoAlpha: 0.9 },
-              { scale: 1.7, autoAlpha: 0, duration: 0.5, ease: "power2.out" },
-              t + 0.55,
-            )
-            .to(logs[i] ?? p, { autoAlpha: 1, duration: 0.2 }, t + 0.6);
-        });
-        loop.to(logs, { autoAlpha: 0, duration: 0.3 }, packets.length * 0.95 + 0.7);
-
-        const intro = gsap.timeline({
-          delay: 0.35,
-          onComplete: () => {
-            if (ScrollTrigger.isInViewport(svg)) loop.play();
-          },
-        });
+        const intro = gsap.timeline({ delay: 0.25 });
         intro
-          .to(blocks, {
-            y: 0,
+          .to(nodes, {
+            scale: 1,
             autoAlpha: 1,
-            duration: 0.6,
+            duration: 0.55,
             ease: "power3.out",
-            stagger: { each: 0.08, ease: "power2.out" },
+            stagger: { each: 0.055, ease: "power2.out" },
           })
-          .to(shield, { scale: 1, autoAlpha: 1, duration: 0.6, ease: "power3.out" }, "-=0.3");
+          .to(pulses, { scale: 1, autoAlpha: 1, duration: 0.4, stagger: 0.08 }, "-=0.35");
+
+        const loop = gsap.timeline({ repeat: -1, repeatDelay: 1.2, paused: true });
+        if (pulses[0] && pulses[1]) {
+          loop
+            .fromTo(pulses[0], { x: -205, y: 116, scale: 0.7, autoAlpha: 1 }, { x: 0, y: 0, duration: 0.55, ease: "power2.inOut" })
+            .fromTo(pulses[1], { x: 0, y: 0, scale: 0.7, autoAlpha: 1 }, { x: 198, y: -40, duration: 0.5, ease: "power2.inOut" }, "-=0.1")
+            .to(pulses, { scale: 1.45, autoAlpha: 0, duration: 0.28, stagger: 0.04 }, "-=0.05")
+            .set(pulses, { scale: 0.5, x: 0, y: 0, autoAlpha: 0 });
+        }
 
         const st = ScrollTrigger.create({
           trigger: svg,
@@ -75,32 +53,33 @@ export function HeroScene() {
             else loop.pause();
           },
         });
+
+        mm.add("(hover: hover) and (pointer: fine)", () => {
+          const center = svg.querySelector("[data-center]");
+          if (!center) return;
+          const x = gsap.quickTo(center, "x", { duration: 0.3, ease: "power3.out" });
+          const y = gsap.quickTo(center, "y", { duration: 0.3, ease: "power3.out" });
+          const move = (event: PointerEvent) => {
+            const rect = svg.getBoundingClientRect();
+            x(((event.clientX - rect.left) / rect.width - 0.5) * 10);
+            y(((event.clientY - rect.top) / rect.height - 0.5) * 8);
+          };
+          const leave = () => {
+            x(0);
+            y(0);
+          };
+          svg.addEventListener("pointermove", move);
+          svg.addEventListener("pointerleave", leave);
+          return () => {
+            svg.removeEventListener("pointermove", move);
+            svg.removeEventListener("pointerleave", leave);
+          };
+        });
+
         return () => {
           st.kill();
           intro.kill();
           loop.kill();
-        };
-      });
-      // The shield leans a few units toward a mouse pointer.
-      mm.add(`${MOTION_OK} and (hover: hover) and (pointer: fine)`, () => {
-        const shield = svg.querySelector("[data-shield]");
-        if (!shield) return undefined;
-        const x = gsap.quickTo(shield, "x", { duration: 0.25, ease: "power3.out" });
-        const y = gsap.quickTo(shield, "y", { duration: 0.25, ease: "power3.out" });
-        const move = (e: PointerEvent) => {
-          const r = svg.getBoundingClientRect();
-          x(((e.clientX - r.left) / r.width - 0.5) * 16);
-          y(((e.clientY - r.top) / r.height - 0.5) * 12);
-        };
-        const leave = () => {
-          x(0);
-          y(0);
-        };
-        svg.addEventListener("pointermove", move);
-        svg.addEventListener("pointerleave", leave);
-        return () => {
-          svg.removeEventListener("pointermove", move);
-          svg.removeEventListener("pointerleave", leave);
         };
       });
     },
@@ -112,147 +91,58 @@ export function HeroScene() {
       ref={ref}
       viewBox="0 0 600 440"
       role="img"
-      aria-label="A shop website building itself while hostile requests bounce off a shield"
+      aria-label="A connected business system linking a website, AI agent, social channels, booking, payments and CRM"
       className="h-auto w-full"
     >
-      <rect
-        x="16"
-        y="32"
-        width="380"
-        height="340"
-        rx="14"
-        style={{ fill: "var(--card)", stroke: "var(--input)", strokeWidth: 2 }}
-      />
-      <path d="M16 64H396" style={{ stroke: "var(--input)", strokeWidth: 2 }} />
-      {[34, 48, 62].map((cx, i) => (
-        <circle
-          key={cx}
-          cx={cx}
-          cy="48"
-          r="4.5"
-          style={fill(["var(--c-sec)", "var(--c-web)", "var(--c-dev)"][i] ?? "")}
-        />
-      ))}
-      <rect x="92" y="40" width="150" height="16" rx="8" style={fill("var(--secondary)")} />
-      <text
-        x="104"
-        y="52"
-        fontSize="10"
-        fontFamily="var(--font-mono)"
-        style={fill("var(--muted-foreground)")}
-      >
-        yourshop.pk
+      <rect x="12" y="12" width="576" height="416" rx="18" fill="var(--card)" stroke="var(--input)" strokeWidth="2" />
+      <path d="M12 54H588" stroke="var(--input)" strokeWidth="2" />
+      <circle cx="34" cy="34" r="5" fill="var(--c-sec)" />
+      <circle cx="52" cy="34" r="5" fill="var(--c-web)" />
+      <circle cx="70" cy="34" r="5" fill="var(--primary)" />
+      <text x="92" y="39" fontFamily="var(--font-mono)" fontSize="11" fill="var(--muted-foreground)">
+        connected-system.live
       </text>
 
-      <g data-b>
-        <rect x="36" y="80" width="340" height="18" rx="6" style={fill("var(--secondary)")} />
-        <rect x="46" y="86" width="44" height="6" rx="3" style={fill("var(--foreground)")} />
-        <rect x="300" y="86" width="64" height="6" rx="3" style={fill("var(--muted-foreground)")} />
-      </g>
-      <g data-b>
-        <rect x="36" y="112" width="340" height="96" rx="10" style={fill("var(--c-ai)")} />
-        <rect x="54" y="132" width="170" height="14" rx="4" style={fill("var(--background)")} />
-        <rect x="54" y="152" width="120" height="14" rx="4" style={fill("var(--background)")} />
-        <rect x="54" y="176" width="92" height="24" rx="12" style={fill("var(--primary)")} />
-        <text
-          x="100"
-          y="192"
-          fontSize="11"
-          fontWeight="700"
-          textAnchor="middle"
-          style={fill("var(--primary-foreground)")}
-        >
-          Order now
-        </text>
-        <circle cx="318" cy="160" r="34" style={fill("var(--c-web)")} />
-      </g>
-      {[
-        ["var(--c-web)", 36],
-        ["var(--c-sec)", 150],
-        ["var(--c-learn)", 264],
-      ].map(([c, x]) => (
-        <g data-b key={String(x)}>
-          <rect
-            x={Number(x)}
-            y="224"
-            width="112"
-            height="132"
-            rx="10"
-            style={{ fill: "var(--background)", stroke: "var(--input)", strokeWidth: 2 }}
-          />
-          <rect x={Number(x) + 8} y="232" width="96" height="70" rx="6" style={fill(String(c))} />
-          <rect
-            x={Number(x) + 8}
-            y="312"
-            width="70"
-            height="8"
-            rx="4"
-            style={fill("var(--foreground)")}
-          />
-          <rect
-            x={Number(x) + 8}
-            y="328"
-            width="44"
-            height="8"
-            rx="4"
-            style={fill("var(--muted-foreground)")}
-          />
-        </g>
-      ))}
-
-      <g data-shield>
-        <path
-          d="M457 145 L497 160 V205 C497 235 480 255 457 267 C434 255 417 235 417 205 V160 Z"
-          style={{
-            fill: "color-mix(in oklch, var(--primary) 16%, var(--background))",
-            stroke: "var(--primary)",
-            strokeWidth: 3,
-            strokeLinejoin: "round",
-          }}
-        />
-        <path
-          d="M439 206 l13 13 l26 -30"
-          fill="none"
-          style={{
-            stroke: "var(--primary)",
-            strokeWidth: 5,
-            strokeLinecap: "round",
-            strokeLinejoin: "round",
-          }}
-        />
+      <g fill="none" stroke="var(--input)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M132 118H210L270 78L330 118H392L462 118" />
+        <path d="M132 286H210L270 326H392L462 286" />
+        <path d="M270 78V326" stroke="var(--primary)" strokeDasharray="5 8" />
+        <path d="M62 118V286M462 118V286" />
       </g>
 
-      {PACKET_Y.map((y, i) => (
-        <g key={y}>
-          <circle
-            data-r
-            cx="500"
-            cy={y + 5}
-            r="16"
-            fill="none"
-            style={{ stroke: "var(--c-sec)", strokeWidth: 2 }}
-          />
-          <rect data-p x="586" y={y} width="14" height="10" rx="3" style={fill("var(--c-sec)")} />
-          <text
-            data-l
-            x="436"
-            y={316 + i * 22}
-            fontSize="11"
-            fontFamily="var(--font-mono)"
-            style={fill("var(--muted-foreground)")}
-          >
-            {LOGS[i]}
+      <g data-center>
+        <rect x="210" y="164" width="180" height="112" rx="12" fill="var(--background)" stroke="var(--primary)" strokeWidth="2" />
+        <circle cx="244" cy="198" r="13" fill="var(--primary)" />
+        <path d="M238 198h12M244 192v12" stroke="var(--primary-foreground)" strokeWidth="3" strokeLinecap="round" />
+        <text x="268" y="194" fontFamily="var(--font-mono)" fontSize="10" fill="var(--primary)">AI CORE</text>
+        <text x="268" y="214" fontFamily="var(--font-sans)" fontSize="15" fontWeight="700" fill="var(--foreground)">Live routing</text>
+        <rect x="228" y="232" width="144" height="26" rx="7" fill="var(--secondary)" />
+        <circle cx="240" cy="245" r="4" fill="var(--success)" />
+        <text x="252" y="249" fontFamily="var(--font-mono)" fontSize="9" fill="var(--muted-foreground)">SYSTEM CONNECTED</text>
+      </g>
+
+      {stations.map((station) => (
+        <g key={station.label} data-node>
+          <rect x={station.x - 54} y={station.y - 34} width="108" height="68" rx="10" fill="var(--card)" stroke={station.color} strokeWidth="2" />
+          <circle cx={station.x - 36} cy={station.y - 16} r="5" fill={station.color} />
+          <text x={station.x - 24} y={station.y - 11} fontFamily="var(--font-mono)" fontSize="9" fill="var(--muted-foreground)">
+            {station.label}
           </text>
+          <rect x={station.x - 36} y={station.y + 2} width="72" height="7" rx="3.5" fill="var(--secondary)" />
+          <rect x={station.x - 36} y={station.y + 16} width="52" height="7" rx="3.5" fill="var(--secondary)" />
         </g>
       ))}
-      <text
-        x="436"
-        y="298"
-        fontSize="10"
-        fontFamily="var(--font-mono)"
-        style={fill("var(--primary)")}
-      >
-        firewall.log
+
+      <circle data-pulse cx="62" cy="118" r="8" fill="var(--primary)" />
+      <circle data-pulse cx="270" cy="78" r="8" fill="var(--primary)" />
+      <circle data-pulse cx="462" cy="118" r="8" fill="var(--primary)" />
+
+      <text x="24" y="408" fontFamily="var(--font-mono)" fontSize="9" fill="var(--muted-foreground)">
+        CUSTOMER SIGNAL
+      </text>
+      <path d="M128 404H188" stroke="var(--primary)" strokeWidth="3" />
+      <text x="208" y="408" fontFamily="var(--font-mono)" fontSize="9" fill="var(--foreground)">
+        → connected outcome
       </text>
     </svg>
   );
