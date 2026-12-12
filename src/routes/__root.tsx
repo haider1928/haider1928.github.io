@@ -23,17 +23,17 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center px-4">
       <div className="max-w-md text-center">
-        <p className="font-mono text-sm text-primary">$ curl {"<this-page>"} → 404</p>
-        <h1 className="mt-3 text-4xl font-bold">Nothing to exploit here.</h1>
+        <p className="font-mono text-sm text-primary">404 / PAGE NOT FOUND</p>
+        <h1 className="mt-3 text-4xl font-bold">Oops, you’re lost.</h1>
         <p className="mt-3 text-muted-foreground">
-          This page doesn't exist or was moved. Let's get you somewhere useful.
+          The page you’re looking for doesn’t exist or has moved. Head back home and find your way.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <Link
             to="/"
             className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
-            Go home
+            Back to homepage
           </Link>
           <Link
             to="/services"

@@ -65,7 +65,8 @@ function Services() {
   return (
     <>
       <PageHeader eyebrow="Catalog" title="Services">
-        Fixed prices for each package. The scope is agreed before any work starts.
+        Indicative estimates, not fixed quotes. The exact scope and final price are agreed before
+        work starts.
       </PageHeader>
       <div ref={page} className="mx-auto max-w-6xl px-4 py-10">
         <label className="relative block">

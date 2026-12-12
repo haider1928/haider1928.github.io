@@ -1,15 +1,23 @@
 import type { Service, ServicePackage } from "./types";
 
 export const money = (amount: number, currency = "USD") =>
-  currency === "USD" ? `$${amount.toLocaleString("en-US")}` : `${currency} ${amount.toLocaleString("en-US")}`;
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
 
 export const packagePrice = (p: ServicePackage) =>
-  p.price_amount != null ? money(Number(p.price_amount), p.currency) : p.price_label;
+  p.price_amount != null
+    ? p.price_max != null
+      ? `${money(Number(p.price_amount), p.currency)}–${money(Number(p.price_max), p.currency)}`
+      : money(Number(p.price_amount), p.currency)
+    : p.price_label;
 
-/** "from $120" for a service card; falls back to the first label when nothing is priced. */
+/** Shows the minimum indicative range on a service card. */
 export function fromPrice(service: Pick<Service, "packages">) {
   const priced = service.packages.filter((p) => p.price_amount != null);
   if (!priced.length) return service.packages[0]?.price_label ?? "Custom quote";
   const low = priced.reduce((a, b) => (Number(b.price_amount) < Number(a.price_amount) ? b : a));
-  return `from ${packagePrice(low)}`;
+  return `from ${money(Number(low.price_amount), low.currency)}`;
 }

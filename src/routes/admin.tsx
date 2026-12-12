@@ -5,6 +5,8 @@ import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { AdminArea } from "@/components/portal/AdminArea";
+import { RepoArtworkManager } from "@/components/portal/RepoArtworkManager";
+import { ServiceCatalogManager } from "@/components/portal/ServiceCatalogManager";
 import { waLink } from "@/lib/content";
 import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/types";
 
@@ -43,6 +45,7 @@ function Admin() {
   const sb = getSupabase();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     if (!sb) return setReady(true);
@@ -50,7 +53,10 @@ function Admin() {
       setSession(data.session);
       setReady(true);
     });
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = sb.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+    });
     return () => data.subscription.unsubscribe();
   }, [sb]);
 
@@ -68,6 +74,8 @@ function Admin() {
         <Loader2 className="h-5 w-5 animate-spin" />
       </Shell>
     );
+  if (session && passwordRecovery)
+    return <PasswordRecovery onComplete={() => setPasswordRecovery(false)} />;
   if (!session) return <Login />;
   return (
     <AdminArea>
@@ -86,9 +94,11 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Login() {
   const sb = getSupabase()!;
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("hello@haidermohsin.com");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [err, setErr] = useState("");
   return (
     <Shell>
@@ -130,6 +140,90 @@ function Login() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <button
+        type="button"
+        disabled={resetBusy}
+        className="mt-4 text-sm text-primary underline-offset-4 hover:underline disabled:opacity-60"
+        onClick={async () => {
+          setErr("");
+          setResetSent(false);
+          setResetBusy(true);
+          const { error } = await sb.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/admin`,
+          });
+          if (error) setErr(error.message);
+          else setResetSent(true);
+          setResetBusy(false);
+        }}
+      >
+        {resetBusy ? "Sending reset link…" : "Forgot password?"}
+      </button>
+      {resetSent && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          If that address has an account, a password reset link is on its way.
+        </p>
+      )}
+    </Shell>
+  );
+}
+
+function PasswordRecovery({ onComplete }: { onComplete: () => void }) {
+  const sb = getSupabase()!;
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <Shell>
+      <h1 className="text-xl font-bold">Set a new password</h1>
+      <form
+        className="mt-4 grid gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setErr("");
+          if (password !== confirmation) {
+            setErr("The passwords do not match.");
+            return;
+          }
+          setBusy(true);
+          const { error } = await sb.auth.updateUser({ password });
+          if (error) {
+            setErr(error.message);
+            setBusy(false);
+            return;
+          }
+          toast.success("Password updated.");
+          onComplete();
+        }}
+      >
+        <input
+          className={input}
+          type="password"
+          placeholder="New password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+        <input
+          className={input}
+          type="password"
+          placeholder="Confirm new password"
+          value={confirmation}
+          onChange={(e) => setConfirmation(e.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+        {err && <p className="text-sm text-destructive">{err}</p>}
+        <button
+          disabled={busy}
+          className="h-10 rounded-md bg-primary text-sm font-semibold text-primary-foreground"
+        >
+          {busy ? "Updating…" : "Update password"}
+        </button>
+      </form>
     </Shell>
   );
 }
@@ -145,7 +239,7 @@ function Dashboard({ email }: { email: string }) {
   const [service, setService] = useState("all");
   const [from, setFrom] = useState("");
   const [open, setOpen] = useState<Sub | null>(null);
-  const [tab, setTab] = useState<"inbox" | "content">("inbox");
+  const [tab, setTab] = useState<"inbox" | "content" | "catalog" | "repo-artwork">("inbox");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -253,6 +347,18 @@ function Dashboard({ email }: { email: string }) {
             Quick content
           </button>
           <button
+            onClick={() => setTab("catalog")}
+            className={`h-9 rounded-md px-3 text-sm ${tab === "catalog" ? "bg-secondary" : ""}`}
+          >
+            Service catalog
+          </button>
+          <button
+            onClick={() => setTab("repo-artwork")}
+            className={`h-9 rounded-md px-3 text-sm ${tab === "repo-artwork" ? "bg-secondary" : ""}`}
+          >
+            GitHub artwork
+          </button>
+          <button
             onClick={() => sb.auth.signOut()}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm"
           >
@@ -261,7 +367,11 @@ function Dashboard({ email }: { email: string }) {
         </div>
       </div>
 
-      {tab === "content" ? (
+      {tab === "catalog" ? (
+        <ServiceCatalogManager />
+      ) : tab === "repo-artwork" ? (
+        <RepoArtworkManager />
+      ) : tab === "content" ? (
         <ContentManager />
       ) : (
         <>
@@ -507,7 +617,8 @@ function ContentManager() {
         ))}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Toggle visibility and order here. Full editing stays in the Supabase table editor.
+        Quick visibility and ordering for services, offers, and projects. Edit service details and
+        prices under Service catalog.
       </p>
       <ul className="surface mt-3 divide-y divide-border">
         {items.map((it) => (

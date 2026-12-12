@@ -5,6 +5,7 @@ import { useState } from "react";
 import { contentQuery, githubReposQuery } from "@/lib/content";
 import { useVisitor } from "@/lib/visitor";
 import { Showcase } from "@/components/portal/Showcase";
+import { RepoThumbnail, repoArtworkKey } from "@/components/site/RepoThumbnail";
 import { EmptyState, PageHeader, ProjectCard, statusLabel } from "@/components/site/cards";
 
 export const Route = createFileRoute("/projects/")({
@@ -78,18 +79,21 @@ function Projects() {
               href={r.html_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="surface lift flex flex-col p-5"
+              className="surface lift flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between font-mono text-sm">
-                <span className="truncate">{r.name}</span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              </div>
-              <p className="mt-2 flex-1 text-sm text-muted-foreground">
-                {r.description || "No description yet."}
-              </p>
-              <div className="mt-3 flex gap-3 font-mono text-xs text-muted-foreground">
-                {r.language && <span>{r.language}</span>}
-                {r.archived && <span>archived</span>}
+              <RepoThumbnail name={r.name} artworkUrl={data.settings[repoArtworkKey(r.name)]} />
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-center justify-between font-mono text-sm">
+                  <span className="truncate">{r.name}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </div>
+                <p className="mt-2 flex-1 text-sm text-muted-foreground">
+                  {r.description || "No description yet."}
+                </p>
+                <div className="mt-3 flex gap-3 font-mono text-xs text-muted-foreground">
+                  {r.language && <span>{r.language}</span>}
+                  {r.archived && <span>archived</span>}
+                </div>
               </div>
             </a>
           ))}

@@ -427,6 +427,78 @@ h1 {
 .art .s-bg {
   stroke: var(--background);
 }
+.art .f-cream {
+  fill: #ead9b8;
+}
+.art .f-coffee {
+  fill: #68422d;
+}
+.art .f-coffee-2 {
+  fill: #9a5d38;
+}
+.art .f-crema {
+  fill: #c9944f;
+}
+.art .f-paper {
+  fill: #e7ded0;
+}
+.art .f-tomato {
+  fill: #c8664a;
+}
+.art .f-sage {
+  fill: #8fa37c;
+}
+.art .f-skin {
+  fill: #d8a281;
+}
+.art .f-rose {
+  fill: #d77f85;
+}
+.art .f-gold {
+  fill: #d9ad54;
+}
+.art .f-sky {
+  fill: #89aeca;
+}
+.art .f-pasta {
+  fill: #e7b85b;
+}
+.art .s-cream {
+  stroke: #ead9b8;
+}
+.art .s-coffee {
+  stroke: #68422d;
+}
+.art .s-coffee-2 {
+  stroke: #9a5d38;
+}
+.art .s-crema {
+  stroke: #c9944f;
+}
+.art .s-sage {
+  stroke: #8fa37c;
+}
+.art .s-rose {
+  stroke: #d77f85;
+}
+.art .s-gold {
+  stroke: #d9ad54;
+}
+.art .s-pasta {
+  stroke: #9b6530;
+}
+
+.repo-art-symbol .repo-art-accent-fill {
+  fill: #c0f447;
+  stroke: #c0f447;
+}
+.repo-art-symbol .repo-art-accent-stroke {
+  stroke: #c0f447;
+}
+.repo-art-symbol .repo-art-card {
+  fill: #12151b;
+  stroke: #c0f447;
+}
 
 .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
   transition:

@@ -16,11 +16,29 @@ const ins = (table: string, cols: string[], rows: readonly object[], conflict: s
     : "";
 
 const columns = `alter table public.services add column if not exists thumbnail_url text;
+alter table public.service_packages add column if not exists price_max numeric(10,2);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'service_packages_price_range') then
+    alter table public.service_packages add constraint service_packages_price_range
+      check ((price_amount is null or (price_amount > 0 and (price_max is null or price_max >= price_amount)))
+        and (price_max is null or price_amount is not null));
+  end if;
+end $$;
 alter table public.projects add column if not exists problem text not null default '';
 alter table public.projects add column if not exists built text not null default '';
 alter table public.projects add column if not exists stack text[] not null default '{}';
 alter table public.projects add column if not exists result text not null default '';
 alter table public.projects add column if not exists screenshots text[] not null default '{}';
+`;
+const artworkStorage = `insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('service-artwork', 'service-artwork', true, 1048576, array['image/svg+xml'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists service_artwork_admin on storage.objects;
+create policy service_artwork_admin on storage.objects for all to authenticated
+  using (bucket_id = 'service-artwork' and public.is_admin())
+  with check (bucket_id = 'service-artwork' and public.is_admin());
 `;
 
 const schema = `-- haidermohsin.com — full Supabase setup. Safe to re-run.
@@ -71,8 +89,10 @@ create table if not exists public.services (
 create table if not exists public.service_packages (
   id uuid primary key default gen_random_uuid(), service_id uuid not null references public.services(id) on delete cascade,
   name text not null, description text not null default '', price_label text not null default 'Custom quote',
-  price_amount numeric(10,2), currency text not null default 'USD', delivery text not null default '',
+  price_amount numeric(10,2), price_max numeric(10,2), currency text not null default 'USD', delivery text not null default '',
   features text[] not null default '{}', sort_order int not null default 0, published boolean not null default true,
+  constraint service_packages_price_range check ((price_amount is null or (price_amount > 0 and (price_max is null or price_max >= price_amount)))
+    and (price_max is null or price_amount is not null)),
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (service_id, name));
 
 create table if not exists public.faqs (
@@ -215,6 +235,9 @@ drop policy if exists thumbnails_admin on storage.objects;
 create policy thumbnails_admin on storage.objects for all to authenticated
   using (bucket_id = 'thumbnails' and public.is_admin()) with check (bucket_id = 'thumbnails' and public.is_admin());
 
+-- Public service artwork; only admins can list or upload objects.
+${artworkStorage}
+
 -- Columns added Dec 2026
 ${columns}
 -- Seed data ----------------------------------------------------------------
@@ -258,7 +281,7 @@ seed += ins(
 for (const s of S.seedServices) {
   const sid = `(select id from public.services where slug = ${q(s.slug)})`;
   for (const p of s.packages)
-    seed += `insert into public.service_packages (service_id,name,description,price_label,price_amount,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do nothing;\n`;
+    seed += `insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.price_max)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do nothing;\n`;
   for (const f of s.faqs)
     seed += `insert into public.faqs (service_id,question,answer,sort_order) values (${sid},${q(f.question)},${q(f.answer)},${f.sort_order}) on conflict (service_id,question) do nothing;\n`;
 }
@@ -342,29 +365,60 @@ const out = (schema + seed + fixes).replace(/array\[\]::text\[\]/g, "'{}'::text[
 writeFileSync("supabase/setup.sql", out);
 console.log("wrote supabase/setup.sql", out.length);
 
-// Upgrade for a database that is already seeded: new services, real prices, case studies.
+// Upgrade for a database that is already seeded: new services, price ranges, case studies.
 const cat = S.seedCategories.find((c) => c.slug === "business-websites")!;
 let up = `-- haidermohsin.com catalog upgrade (Dec 2026). Run once in Supabase -> SQL Editor.
--- CHECK THE PRICES FIRST: they are proposals. Re-running resets them to these values.
+-- Starter price ranges are proposals. Re-running refreshes seeded package prices.
 begin;
-${columns}`;
+${columns}
+${artworkStorage}`;
 up += ins("categories", ["slug", "name", "description", "icon", "sort_order"], [cat], "slug");
 up += ins(
   "services",
-  ["slug", "category_slug", "name", "tagline", "summary", "description", "icon", "includes", "audience", "process", "purpose_keys", "fiverr_url", "featured", "sort_order"],
+  [
+    "slug",
+    "category_slug",
+    "name",
+    "tagline",
+    "summary",
+    "description",
+    "icon",
+    "includes",
+    "audience",
+    "process",
+    "purpose_keys",
+    "fiverr_url",
+    "featured",
+    "sort_order",
+  ],
   S.seedServices,
   "slug",
 );
 for (const s of S.seedServices) {
   const sid = `(select id from public.services where slug = ${q(s.slug)})`;
-  // Drop old unpriced packages that the new list replaces.
-  up += `delete from public.service_packages where service_id = ${sid} and price_amount is null and name not in (${s.packages.map((p) => q(p.name)).join(",")});\n`;
   for (const p of s.packages)
-    up += `insert into public.service_packages (service_id,name,description,price_label,price_amount,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do update set description = excluded.description, price_label = excluded.price_label, price_amount = excluded.price_amount, delivery = excluded.delivery, features = excluded.features, sort_order = excluded.sort_order;\n`;
+    up += `insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.price_max)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do update set price_amount = excluded.price_amount, price_max = excluded.price_max, currency = excluded.currency;\n`;
 }
 up += ins(
   "projects",
-  ["slug", "title", "summary", "description", "status", "tags", "highlights", "purpose_keys", "repo_url", "live_url", "featured", "sort_order", "problem", "built", "stack", "result"],
+  [
+    "slug",
+    "title",
+    "summary",
+    "description",
+    "status",
+    "tags",
+    "highlights",
+    "purpose_keys",
+    "repo_url",
+    "live_url",
+    "featured",
+    "sort_order",
+    "problem",
+    "built",
+    "stack",
+    "result",
+  ],
   S.seedProjects,
   "slug",
 );
