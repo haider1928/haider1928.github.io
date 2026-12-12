@@ -18,7 +18,7 @@ export const seedSettings: Settings = {
   hero_eyebrow: "Developer · Security practitioner · Lahore",
   hero_title: "Software that ships. Systems that hold.",
   hero_subtitle:
-    "I build web apps, Python tools and AI agents, then try to break them before anyone else does. Tell me what you need and I'll reply personally.",
+    "Websites for shops and cafés. Security tests for everyone else. I build it, then try to break it before anyone else does.",
   email: "hello@haidermohsin.com",
   whatsapp_number: "923054761992",
   whatsapp_message: "Hi Haider, I found you on haidermohsin.com and wanted to ask about",

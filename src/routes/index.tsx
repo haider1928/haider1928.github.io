@@ -5,8 +5,10 @@ import { contentQuery } from "@/lib/content";
 import { Showcase } from "@/components/portal/Showcase";
 import { useVisitor } from "@/lib/visitor";
 import { useRef } from "react";
+import { HeroScene } from "@/components/site/hero/HeroScene";
+import { ProjectArt } from "@/components/site/ProjectArt";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
-import { OfferCard, Screenshots } from "@/components/site/cards";
+import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -61,45 +63,50 @@ function Home() {
     <div ref={page}>
       <section className="relative overflow-hidden">
         <div className="hero-grid" aria-hidden />
-        <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-10 md:pt-14">
-          <p className="hero-follow inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 font-mono text-xs text-muted-foreground">
-            <span className="status-dot" aria-hidden />
-            {s.availability} · {s.location}
-          </p>
-          <h1 className="mt-5 font-display text-[clamp(3.2rem,min(12.5vw,16svh),9.5rem)] font-black leading-[0.86] tracking-tight">
-            {heroWords.map((w, i) => (
-              <span key={i}>
-                <span className="hero-mask">
-                  <span
-                    className="hero-word"
-                    style={
-                      {
-                        "--d": `${Math.round(40 + 260 * Math.sqrt(i / Math.max(1, heroWords.length - 1)))}ms`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    {w}
-                  </span>
-                </span>{" "}
-              </span>
-            ))}
-          </h1>
-          <p className="hero-follow mt-6 max-w-xl text-lg text-muted-foreground">
-            {s.hero_subtitle}
-          </p>
-          <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link
-              to="/services"
-              className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
-            >
-              Browse services <ArrowRight className="nudge-arrow h-4 w-4" />
-            </Link>
-            <Link to="/assistant" className="font-medium underline underline-offset-4">
-              Ask the AI
-            </Link>
-            <Link to="/contact" className="font-medium underline underline-offset-4">
-              Start a request
-            </Link>
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-10 md:grid-cols-[1.05fr_0.95fr] md:pt-14">
+          <div>
+            <p className="hero-follow inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 font-mono text-xs text-muted-foreground">
+              <span className="status-dot" aria-hidden />
+              {s.availability} · {s.location}
+            </p>
+            <h1 className="mt-5 font-display text-[clamp(3.2rem,min(12.5vw,15svh),6.5rem)] font-black leading-[0.86] tracking-tight md:text-[clamp(3.4rem,min(7.4vw,15svh),7.5rem)]">
+              {heroWords.map((w, i) => (
+                <span key={i}>
+                  <span className="hero-mask">
+                    <span
+                      className="hero-word"
+                      style={
+                        {
+                          "--d": `${Math.round(40 + 260 * Math.sqrt(i / Math.max(1, heroWords.length - 1)))}ms`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {w}
+                    </span>
+                  </span>{" "}
+                </span>
+              ))}
+            </h1>
+            <p className="hero-follow mt-6 max-w-xl text-lg text-muted-foreground">
+              {s.hero_subtitle}
+            </p>
+            <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link
+                to="/services"
+                className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
+              >
+                Browse services <ArrowRight className="nudge-arrow h-4 w-4" />
+              </Link>
+              <Link to="/assistant" className="font-medium underline underline-offset-4">
+                Ask the AI
+              </Link>
+              <Link to="/contact" className="font-medium underline underline-offset-4">
+                Start a request
+              </Link>
+            </div>
+          </div>
+          <div className="mx-auto w-full max-w-md md:max-w-none">
+            <HeroScene />
           </div>
         </div>
       </section>
@@ -115,26 +122,52 @@ function Home() {
 
       <Showcase />
 
-      <Section title="What I can build for you" link={{ to: "/services", label: "All services" }}>
-        <ul>
-          {featuredServices.map((x) => (
-            <li key={x.slug} data-row className="row border-b border-border">
-              <Link
-                to="/services/$slug"
-                params={{ slug: x.slug }}
-                className="grid items-center gap-1 py-5 md:grid-cols-[1fr_1.4fr_auto] md:gap-6"
-              >
-                <span className="row-title font-display text-2xl font-bold">{x.name}</span>
-                <span className="text-muted-foreground">{x.tagline}</span>
-                <ArrowRight
-                  className="row-arrow hidden h-5 w-5 text-primary md:block"
-                  aria-hidden
+      <section className="theme-paper mt-20 py-16">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="mb-8 flex items-end justify-between gap-4">
+            <h2 data-heading className="text-3xl font-extrabold md:text-5xl">
+              What I can build for you
+            </h2>
+            <Link
+              to="/services"
+              className="shrink-0 text-sm font-semibold text-primary hover:underline"
+            >
+              All services →
+            </Link>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {featuredServices.map((x) => (
+              <div key={x.slug} data-card>
+                <ServiceCard
+                  service={x}
+                  category={data.categories.find((c) => c.slug === x.category_slug)?.name}
+                  highlight={match(x.purpose_keys)}
                 />
-              </Link>
-            </li>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="statement mt-0" aria-label="Ship it. Break it. Fix it.">
+        <div className="statement-row" data-scrub data-from="0" data-to="-16" aria-hidden="true">
+          {["Ship it.", "Break it.", "Fix it.", "Ship it.", "Break it.", "Fix it."].map((w, i) => (
+            <span key={i}>{w}</span>
           ))}
-        </ul>
-      </Section>
+        </div>
+        <div
+          className="statement-row outline"
+          style={{ marginLeft: "-16vw" }}
+          data-scrub
+          data-from="-16"
+          data-to="0"
+          aria-hidden="true"
+        >
+          {["Fix it.", "Ship it.", "Break it.", "Fix it.", "Ship it.", "Break it."].map((w, i) => (
+            <span key={i}>{w}</span>
+          ))}
+        </div>
+      </div>
 
       {offers.length > 0 && (
         <Section title="Current offers" link={{ to: "/offers", label: "All offers" }}>
@@ -149,20 +182,24 @@ function Home() {
       )}
 
       <Section title="My own projects" link={{ to: "/projects", label: "All projects" }}>
-        <ul>
+        <ul className="grid gap-5 md:grid-cols-2">
           {projects.map((x) => (
-            <li key={x.slug} data-card className="border-t border-border py-8">
-              <h3 className="text-3xl font-bold">
-                <Link to="/projects/$slug" params={{ slug: x.slug }} className="hover:underline">
-                  {x.title}
-                </Link>
-              </h3>
-              <p className="mt-2 max-w-2xl text-muted-foreground">{x.summary}</p>
-              {!!x.screenshots?.length && (
-                <div className="mt-5">
+            <li key={x.slug} data-card className="surface overflow-hidden">
+              <div className="aspect-[5/3] w-full overflow-hidden">
+                {x.screenshots?.length ? (
                   <Screenshots project={x} limit={1} />
-                </div>
-              )}
+                ) : (
+                  <ProjectArt slug={x.slug} />
+                )}
+              </div>
+              <div className="p-5">
+                <h3 className="text-3xl font-bold">
+                  <Link to="/projects/$slug" params={{ slug: x.slug }} className="hover:underline">
+                    {x.title}
+                  </Link>
+                </h3>
+                <p className="mt-2 text-muted-foreground">{x.summary}</p>
+              </div>
             </li>
           ))}
         </ul>

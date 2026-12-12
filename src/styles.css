@@ -72,6 +72,10 @@
   --color-warning: var(--warning);
   --color-whatsapp: var(--whatsapp);
   --color-whatsapp-foreground: var(--whatsapp-foreground);
+  --color-coral: var(--c-sec);
+  --color-violet: var(--c-ai);
+  --color-amber: var(--c-web);
+  --color-sky: var(--c-learn);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -384,19 +388,45 @@ h1 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.art text { stroke: none; }
-.art .f-fg { fill: var(--foreground); }
-.art .f-mu { fill: oklch(0.66 0.02 265); }
-.art .f-ac { fill: var(--primary); }
-.art .f-lime { fill: var(--primary); }
-.art .f-on { fill: var(--primary-foreground); }
-.art .f-bg { fill: var(--background); }
-.art .f-panel { fill: var(--card); }
-.art .s-fg { stroke: var(--foreground); }
-.art .s-mu { stroke: oklch(0.6 0.02 265); }
-.art .s-faint { stroke: oklch(0.38 0.02 265); }
-.art .s-ac { stroke: var(--primary); }
-.art .s-bg { stroke: var(--background); }
+.art text {
+  stroke: none;
+}
+.art .f-fg {
+  fill: var(--foreground);
+}
+.art .f-mu {
+  fill: oklch(0.66 0.02 265);
+}
+.art .f-ac {
+  fill: var(--art-ac, var(--primary));
+}
+.art .f-lime {
+  fill: var(--art-ac, var(--primary));
+}
+.art .f-on {
+  fill: var(--primary-foreground);
+}
+.art .f-bg {
+  fill: var(--background);
+}
+.art .f-panel {
+  fill: var(--card);
+}
+.art .s-fg {
+  stroke: var(--foreground);
+}
+.art .s-mu {
+  stroke: oklch(0.6 0.02 265);
+}
+.art .s-faint {
+  stroke: oklch(0.38 0.02 265);
+}
+.art .s-ac {
+  stroke: var(--art-ac, var(--primary));
+}
+.art .s-bg {
+  stroke: var(--background);
+}
 
 .art :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow) {
   transition:
@@ -404,22 +434,53 @@ h1 {
     opacity 200ms var(--ease-out),
     stroke-dashoffset 260ms var(--ease-out);
 }
-.art .a-pop { opacity: 0; transform: scale(0.8); transform-box: fill-box; transform-origin: center; }
-.art .a-in { opacity: 0; }
-.art .a-draw { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.art .a-grow { transform: scaleX(0.12); transform-box: fill-box; transform-origin: left; }
-.art .a-grow { transition-duration: 300ms; }
-.art .a-type { transition-duration: 60ms; }
+.art .a-pop {
+  opacity: 0;
+  transform: scale(0.8);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.art .a-in {
+  opacity: 0;
+}
+.art .a-draw {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.art .a-grow {
+  transform: scaleX(0.12);
+  transform-box: fill-box;
+  transform-origin: left;
+}
+.art .a-grow {
+  transition-duration: 300ms;
+}
+.art .a-type {
+  transition-duration: 60ms;
+}
 
-.svc { transition: border-color 160ms ease, transform 200ms var(--ease-out); }
-.svc-arrow { transition: transform 200ms var(--ease-out); }
+.svc {
+  transition:
+    border-color 160ms ease,
+    transform 200ms var(--ease-out);
+}
+.svc-arrow {
+  transition: transform 200ms var(--ease-out);
+}
 
 @media (hover: hover) and (pointer: fine) {
-  .svc:hover { border-color: var(--primary); }
+  .svc:hover {
+    border-color: var(--primary);
+  }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .svc:hover { transform: translateY(-4px); }
-  .svc:hover .svc-arrow { transform: translateX(4px); }
+  .svc:hover {
+    transform: translateY(-4px);
+  }
+  .svc:hover .svc-arrow {
+    transform: translateX(4px);
+  }
 }
 
 /* Delays apply on the way in only, so leaving reverses at once. */
@@ -460,7 +521,8 @@ h1 {
   .art.is-on .a-grow {
     transform: scaleX(1);
   }
-  .art.art-intro :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow):not(.a-type) {
+  .art.art-intro
+    :is(.a-press, .a-lift, .a-move, .a-pop, .a-in, .a-out, .a-draw, .a-grow):not(.a-type) {
     transition-duration: 420ms;
   }
 }
@@ -522,5 +584,77 @@ h1 {
   .art .a-grow {
     transform: scaleX(1);
   }
-  .art .a-lift { transform: none; }
+  .art .a-lift {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Colour: one signal colour per service category, plus a light "paper" theme
+   used for the services band so the page alternates dark and light.
+   --------------------------------------------------------------------------- */
+:root {
+  --c-web: oklch(0.82 0.15 75);
+  --c-dev: oklch(0.9 0.2 125);
+  --c-sec: oklch(0.72 0.19 30);
+  --c-ai: oklch(0.72 0.17 295);
+  --c-learn: oklch(0.8 0.12 225);
+}
+.theme-paper {
+  --background: oklch(0.955 0.03 90);
+  --foreground: oklch(0.2 0.02 265);
+  --card: oklch(0.985 0.015 90);
+  --card-foreground: oklch(0.2 0.02 265);
+  --popover: oklch(0.985 0.015 90);
+  --popover-foreground: oklch(0.2 0.02 265);
+  --primary: oklch(0.4 0.12 150);
+  --primary-foreground: oklch(0.98 0.01 90);
+  --secondary: oklch(0.925 0.035 90);
+  --secondary-foreground: oklch(0.2 0.02 265);
+  --muted: oklch(0.925 0.035 90);
+  --muted-foreground: oklch(0.42 0.02 265);
+  --accent: oklch(0.9 0.04 90);
+  --accent-foreground: oklch(0.2 0.02 265);
+  --border: oklch(0.2 0.02 265 / 16%);
+  --input: oklch(0.2 0.02 265 / 28%);
+  --ring: oklch(0.4 0.12 150 / 55%);
+  --c-web: oklch(0.66 0.16 60);
+  --c-dev: oklch(0.55 0.17 140);
+  --c-sec: oklch(0.6 0.21 28);
+  --c-ai: oklch(0.55 0.2 295);
+  --c-learn: oklch(0.55 0.15 235);
+  color-scheme: light;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Statement band: big words that slide sideways as you scroll past (JS sets the transform) */
+.statement {
+  overflow: hidden;
+  border-block: 1px solid var(--border);
+  padding-block: 0.5rem;
+}
+.statement-row {
+  display: flex;
+  width: max-content;
+  gap: 3rem;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(3.5rem, 11vw, 9rem);
+  line-height: 1.02;
+}
+.statement-row span:nth-child(3n + 1) {
+  color: var(--primary);
+}
+.statement-row span:nth-child(3n + 2) {
+  color: var(--c-sec);
+}
+.statement-row span:nth-child(3n) {
+  color: var(--c-ai);
+}
+.statement-row.outline span {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--foreground);
 }

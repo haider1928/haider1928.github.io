@@ -61,6 +61,21 @@ export function useHomeMotion(scope: RefObject<HTMLElement | null>) {
             }),
         });
 
+        // 3b. Statement words slide sideways while the band crosses the screen (scrubbed, transform only).
+        gsap.utils.toArray<HTMLElement>("[data-scrub]").forEach((el) => {
+          const from = Number(el.dataset["from"] ?? 0);
+          const to = Number(el.dataset["to"] ?? 0);
+          gsap.fromTo(
+            el,
+            { x: `${from}vw` },
+            {
+              x: `${to}vw`,
+              ease: "none",
+              scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true },
+            },
+          );
+        });
+
         // 4. Closing block grows into place as you scroll to it (scrubbed, transform only).
         const cta = root.querySelector<HTMLElement>("[data-cta]");
         if (cta) {

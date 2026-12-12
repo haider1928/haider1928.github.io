@@ -4,6 +4,7 @@ import type { Offer, Project, Service } from "@/lib/types";
 import { BuyButton } from "./BuyDialog";
 import { ServiceArt } from "./service-art";
 import { fromPrice } from "@/lib/price";
+import { accentFor } from "@/lib/palette";
 
 export const statusLabel: Record<string, string> = {
   live: "Live",
@@ -28,7 +29,12 @@ export function ServiceCard({
     <div
       className={`svc surface relative flex h-full flex-col overflow-hidden ${wide ? "md:grid md:grid-cols-[1.4fr_1fr]" : ""} ${highlight ? "shadow-glow" : ""}`}
     >
-      <ServiceArt slug={service.slug} category={category} thumbnailUrl={service.thumbnail_url} />
+      <ServiceArt
+        slug={service.slug}
+        category={category}
+        thumbnailUrl={service.thumbnail_url}
+        accent={accentFor(service.category_slug)}
+      />
       <div className="flex flex-1 flex-col p-5">
         {highlight && <p className="mb-1 text-sm font-semibold text-primary">For you</p>}
         <h3 className="text-2xl font-bold">
