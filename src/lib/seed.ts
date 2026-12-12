@@ -15,10 +15,10 @@ const FIVERR = "https://www.fiverr.com/haidermohsinn";
 
 export const seedSettings: Settings = {
   site_name: "Haider Mohsin",
-  hero_eyebrow: "Developer · Security practitioner · Lahore",
-  hero_title: "Software that ships. Systems that hold.",
+  hero_eyebrow: "Independent builder · Connected systems · Lahore",
+  hero_title: "Make every part of your business talk.",
   hero_subtitle:
-    "Websites for shops and cafés. Security tests for everyone else. I build it, then try to break it before anyone else does.",
+    "Web apps, AI agents, bookings, payments, Instagram, WhatsApp and backend systems—connected around how your business actually works.",
   email: "hello@haidermohsin.com",
   whatsapp_number: "923054761992",
   whatsapp_message: "Hi Haider, I found you on haidermohsin.com and wanted to ask about",
