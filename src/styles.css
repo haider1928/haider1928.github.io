@@ -540,6 +540,18 @@ h1 {
 .svc-arrow {
   transition: transform 200ms var(--ease-out);
 }
+.svc-buy {
+  background-color: #c0f447;
+  color: #14170e;
+}
+.svc-buy:hover {
+  background-color: #c0f447;
+  filter: brightness(1.05);
+}
+.svc-buy:focus-visible {
+  outline: 2px solid #f4f4eb;
+  outline-offset: 2px;
+}
 
 @media (hover: hover) and (pointer: fine) {
   .svc:hover {

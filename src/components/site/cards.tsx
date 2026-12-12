@@ -25,6 +25,11 @@ export function ServiceCard({
   wide?: boolean | undefined;
 }) {
   const price = fromPrice(service);
+  const included = [...new Set([...service.includes, ...(service.packages[0]?.features ?? [])])].slice(
+    0,
+    4,
+  );
+  const delivery = service.packages[0]?.delivery;
   return (
     <div
       className={`svc surface relative flex h-full flex-col overflow-hidden ${wide ? "md:grid md:grid-cols-[1.4fr_1fr]" : ""} ${highlight ? "shadow-glow" : ""}`}
@@ -35,7 +40,7 @@ export function ServiceCard({
         thumbnailUrl={service.thumbnail_url}
         accent={accentFor(service.category_slug)}
       />
-      <div className="flex flex-1 flex-col p-5">
+      <div className={`flex flex-1 flex-col p-5 ${wide ? "md:p-6" : ""}`}>
         {highlight && <p className="mb-1 text-sm font-semibold text-primary">For you</p>}
         <h3 className="text-2xl font-bold">
           {/* Stretched link: the whole card opens the service, except Buy. */}
@@ -48,14 +53,35 @@ export function ServiceCard({
             <ArrowRight className="svc-arrow inline h-5 w-5 text-primary" aria-hidden />
           </Link>
         </h3>
-        <p className="mt-1.5 flex-1 text-muted-foreground">{service.tagline}</p>
+        <p className={`mt-1.5 text-muted-foreground ${wide ? "" : "flex-1"}`}>{service.tagline}</p>
+        {wide && (
+          <div className="mt-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              What’s included
+            </p>
+            <ul className="mt-2 grid gap-1.5 text-sm">
+              {included.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <span className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            {delivery && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Delivery <span className="font-medium text-foreground">{delivery}</span>
+              </p>
+            )}
+          </div>
+        )}
         <div className="mt-5 flex items-center justify-between gap-2">
           <span className="font-semibold">{price}</span>
           <BuyButton
             name={service.name}
             price={price}
             fiverrUrl={service.fiverr_url}
-            className="relative z-10"
+            variant="primary"
+            className="svc-buy relative z-10"
           />
         </div>
       </div>
