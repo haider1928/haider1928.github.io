@@ -7,6 +7,7 @@ import { TimelineView } from "@/components/portal/Timeline";
 import { contentQuery } from "@/lib/content";
 import type { ClientProject, Order } from "@/lib/portal";
 import { getSupabase } from "@/lib/supabase";
+import type { Payment } from "@/lib/payments";
 
 export const Route = createFileRoute("/portal")({
   validateSearch: (s: Record<string, unknown>): { buy?: string } =>
@@ -41,7 +42,8 @@ export function Portal() {
     });
     return () => data.subscription.unsubscribe();
   }, [sb]);
-  if (!sb) return <p className="mx-auto max-w-md px-4 py-20">The client portal isn't connected yet.</p>;
+  if (!sb)
+    return <p className="mx-auto max-w-md px-4 py-20">The client portal isn't connected yet.</p>;
   if (session === undefined) return <p className="mx-auto max-w-md px-4 py-20">Loading…</p>;
   return session ? <Dashboard email={session.user.email ?? ""} /> : <SignIn />;
 }
@@ -68,7 +70,9 @@ function SignIn() {
         className="mt-6 h-11 w-full rounded-md border border-input bg-card text-sm font-semibold"
         disabled={busy}
         onClick={() =>
-          run(() => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } }))
+          run(() =>
+            sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } }),
+          )
         }
       >
         Continue with Google
@@ -83,7 +87,16 @@ function SignIn() {
           );
         }}
       >
-        <input className={input} type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          className={input}
+          type="email"
+          placeholder="Email"
+          aria-label="Email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
         <button className={button} disabled={busy}>
           Email me a sign-in link
         </button>
@@ -125,6 +138,17 @@ function Dashboard({ email }: { email: string }) {
       return data as Order[];
     },
   });
+  const payments = useQuery({
+    queryKey: ["my-payments", email],
+    queryFn: async () => {
+      const { data, error } = await sb
+        .from("payments")
+        .select("*")
+        .order("due_order", { ascending: true });
+      if (error) throw error;
+      return data as Payment[];
+    },
+  });
   const names = content.services.map((s) => s.name);
   if (buy && !names.includes(buy)) names.unshift(buy);
   const payment = content.settings["payment_instructions"];
@@ -136,7 +160,10 @@ function Dashboard({ email }: { email: string }) {
           <h1 className="text-4xl font-extrabold">Your projects</h1>
           <p className="mt-1 text-sm text-muted-foreground">{email}</p>
         </div>
-        <button className="text-sm font-medium text-primary hover:underline" onClick={() => sb.auth.signOut()}>
+        <button
+          className="text-sm font-medium text-primary hover:underline"
+          onClick={() => sb.auth.signOut()}
+        >
           Sign out
         </button>
       </div>
@@ -152,7 +179,12 @@ function Dashboard({ email }: { email: string }) {
               <h2 className="text-2xl font-bold">{p.title}</h2>
               <p className="mb-4 text-muted-foreground">{p.summary}</p>
               {p.demo_url && /^https?:\/\//.test(p.demo_url) && (
-                <a href={p.demo_url} target="_blank" rel="noreferrer" className="mb-4 inline-block font-semibold text-primary hover:underline">
+                <a
+                  href={p.demo_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mb-4 inline-block font-semibold text-primary hover:underline"
+                >
                   Open the current demo
                 </a>
               )}
@@ -177,13 +209,26 @@ function Dashboard({ email }: { email: string }) {
             }}
           >
             <h2 className="text-lg font-bold">Order a service</h2>
-            <select className={input} aria-label="Service" required value={service} onChange={(e) => setService(e.target.value)}>
+            <select
+              className={input}
+              aria-label="Service"
+              required
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+            >
               <option value="">Choose a service</option>
               {names.map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>
-            <textarea className={`${input} h-24 py-2`} maxLength={2000} placeholder="What do you need?" aria-label="Details" value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea
+              className={`${input} h-24 py-2`}
+              maxLength={2000}
+              placeholder="What do you need?"
+              aria-label="Details"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
             <button className={button} disabled={busy}>
               Place order
             </button>
@@ -201,6 +246,43 @@ function Dashboard({ email }: { email: string }) {
                 </li>
               ))}
             </ul>
+          )}
+          {!!payments.data?.length && (
+            <section className="surface grid gap-2 p-5">
+              <h2 className="text-lg font-bold">Payments</h2>
+              {payments.data.map((payment) => (
+                <article
+                  key={payment.id}
+                  className="border-t border-border pt-3 first:border-t-0 first:pt-0"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">{payment.title}</h3>
+                      {payment.description && (
+                        <p className="text-sm text-muted-foreground">{payment.description}</p>
+                      )}
+                    </div>
+                    <strong className="shrink-0">
+                      ${Number(payment.amount_usd).toFixed(2)} USD
+                    </strong>
+                  </div>
+                  {payment.status === "due" && payment.payment_url ? (
+                    <a
+                      href={payment.payment_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                    >
+                      Pay securely
+                    </a>
+                  ) : (
+                    <p className="mt-2 font-mono text-xs capitalize text-muted-foreground">
+                      {payment.status}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </section>
           )}
         </aside>
       </div>

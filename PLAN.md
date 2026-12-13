@@ -14,20 +14,21 @@ Stack (already connected): GitHub → Cloudflare (auto-deploy), Supabase (auth, 
 
 ## 2. Pressure test: what was shaky, and the fix
 
-| # | Idea as first described | Problem | Decision |
-|---|---|---|---|
-| 1 | Separate "Client login" button | Two doors confuse people, and admin must never be linkable | **One** header button: **Sign in / Create account**. After login the button becomes **My Account**. Admin lives at a hidden `/admin` route, protected by a role check, never in the nav. |
-| 2 | Guests can order without an account | Good for conversion, but guest orders get orphaned and can be hijacked | Guest checkout stays. Every order is tied to a **verified email**. After payment, the guest gets a magic link to "claim" the order. Orders attach to an account only after the email is verified. |
-| 3 | 5 free AI messages, then register | If counted in the browser, it is bypassed in seconds. Bots can also drain the Gemini quota | Count **server-side**. Use Supabase **anonymous sign-ins** so every guest has a real session, then upgrade that same user when they register (chat history carries over). Add Cloudflare Turnstile, per-IP rate limits, a max message length and a global daily spend cap. |
-| 4 | AI reads and "remembers" each client on its own | AI has no real memory, context grows unbounded, and it can leak across clients | The server assembles context deterministically per order (order, messages, milestones, notes, rolling summary). The AI is stateless. A client's AI can only see **that client's** rows (enforced by RLS, not by prompt). |
-| 5 | AI gives the client a custom price for edits | A client can talk the AI into "$1". Prompt injection is a real risk | AI only **proposes** a quote. The server validates it against the service catalog price bands. Inside the band it auto-approves. Outside the band it waits for Haider's approval. The AI can never mark anything paid or set a final price by itself. |
-| 6 | Roadmap updates when Haider tells the AI | AI could hallucinate a step and show it to the client instantly | AI outputs **structured JSON operations** (add, rename, reorder, set status). They are schema-validated, shown to Haider as a diff, saved as **draft**, and only **published** to the client after he confirms. Client sees it live via Supabase Realtime. |
-| 7 | "Price tracking panel, queue the deals" | Vague | This is **payment milestones**: each order has a queue of installments (deposit, milestone 2, final). Each has a title, description, amount, status (`queued → due → paid`) and a Pay button when due. Same mechanism handles paid edits. |
-| 8 | "Just pick any payment platform" | Stripe does not onboard Pakistan-registered merchants. PayPal is unreliable for Pakistan accounts | See section 4. Build a **provider-agnostic payment layer** so the provider can change without rewriting the app. |
-| 9 | API keys, 4–5 Google keys with fallback | Keys in frontend code get stolen within hours | Keys live only as **Cloudflare secrets**, used only inside Cloudflare Functions. Frontend never sees them. Fallback rotation happens server-side. Never commit keys. |
-| 10 | Everything at once | Nothing ships | Phased build (section 6). Money flow comes before fancy AI. |
+| #   | Idea as first described                         | Problem                                                                                           | Decision                                                                                                                                                                                                                                                                   |
+| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Separate "Client login" button                  | Two doors confuse people, and admin must never be linkable                                        | **One** header button: **Sign in / Create account**. After login the button becomes **My Account**. Admin lives at a hidden `/admin` route, protected by a role check, never in the nav.                                                                                   |
+| 2   | Guests can order without an account             | Good for conversion, but guest orders get orphaned and can be hijacked                            | Guest checkout stays. Every order is tied to a **verified email**. After payment, the guest gets a magic link to "claim" the order. Orders attach to an account only after the email is verified.                                                                          |
+| 3   | 5 free AI messages, then register               | If counted in the browser, it is bypassed in seconds. Bots can also drain the Gemini quota        | Count **server-side**. Use Supabase **anonymous sign-ins** so every guest has a real session, then upgrade that same user when they register (chat history carries over). Add Cloudflare Turnstile, per-IP rate limits, a max message length and a global daily spend cap. |
+| 4   | AI reads and "remembers" each client on its own | AI has no real memory, context grows unbounded, and it can leak across clients                    | The server assembles context deterministically per order (order, messages, milestones, notes, rolling summary). The AI is stateless. A client's AI can only see **that client's** rows (enforced by RLS, not by prompt).                                                   |
+| 5   | AI gives the client a custom price for edits    | A client can talk the AI into "$1". Prompt injection is a real risk                               | AI only **proposes** a quote. The server validates it against the service catalog price bands. Inside the band it auto-approves. Outside the band it waits for Haider's approval. The AI can never mark anything paid or set a final price by itself.                      |
+| 6   | Roadmap updates when Haider tells the AI        | AI could hallucinate a step and show it to the client instantly                                   | AI outputs **structured JSON operations** (add, rename, reorder, set status). They are schema-validated, shown to Haider as a diff, saved as **draft**, and only **published** to the client after he confirms. Client sees it live via Supabase Realtime.                 |
+| 7   | "Price tracking panel, queue the deals"         | Vague                                                                                             | This is **payment milestones**: each order has a queue of installments (deposit, milestone 2, final). Each has a title, description, amount, status (`queued → due → paid`) and a Pay button when due. Same mechanism handles paid edits.                                  |
+| 8   | "Just pick any payment platform"                | Stripe does not onboard Pakistan-registered merchants. PayPal is unreliable for Pakistan accounts | See section 4. Build a **provider-agnostic payment layer** so the provider can change without rewriting the app.                                                                                                                                                           |
+| 9   | API keys, 4–5 Google keys with fallback         | Keys in frontend code get stolen within hours                                                     | Keys live only as **Cloudflare secrets**, used only inside Cloudflare Functions. Frontend never sees them. Fallback rotation happens server-side. Never commit keys.                                                                                                       |
+| 10  | Everything at once                              | Nothing ships                                                                                     | Phased build (section 6). Money flow comes before fancy AI.                                                                                                                                                                                                                |
 
 Also decided:
+
 - Payment confirmation comes from the provider's **webhook**, never from the browser redirect. Webhooks are idempotent.
 - Prices are always stored and charged in **USD**.
 - A written refund / revision policy and Terms page must exist before taking real money.
@@ -78,6 +79,7 @@ Also: keep records for tax purposes in Pakistan (invoices and payment records ar
 - `admin_notes` — order_id, note
 
 RLS principles:
+
 - Client can read/write only rows where `user_id = auth.uid()`.
 - Guests (anonymous users) are treated as users with their own uid.
 - Admin policy checks `profiles.role = 'admin'`.
@@ -88,43 +90,51 @@ RLS principles:
 ## 6. Build phases
 
 **Phase 0 — Audit and foundation**
+
 - SVG audit and replacement (see rules below).
 - Move every secret to Cloudflare env. Remove anything sensitive from the repo.
 - Add `/api` Cloudflare Functions folder structure, shared auth helper, shared error format.
 
 **Phase 1 — Accounts, roles, header**
+
 - Single Sign in / Create account button, My Account after login.
 - `profiles` + role, protected `/account` and hidden `/admin`.
 - Admin can invite/create client accounts.
 
 **Phase 2 — Services, Buy now, orders (guest + client)**
+
 - Categorised services from `services` table.
 - Buy now = short form (name, email, what you need, optional links) → creates order in `review`.
 - Review page, then payment step. Confirmation email.
 - Claim-order magic link.
 
 **Phase 3 — Payments**
+
 - `PaymentProvider` interface, `manual-payoneer` first.
 - Payments queue per order (deposit, milestones, final). Client "Payments" panel with description per item.
 - Webhook endpoint (idempotent) ready for Checkout.
 
 **Phase 4 — Client AI agent**
+
 - Dedicated `/assistant` page + button on home (no floating widgets).
 - Gemini via server function only, multi-key fallback, streaming.
 - Anonymous session, 5 messages, then register prompt (history carries over).
 - AI tools: `list_services`, `draft_order` (summary and detail), nothing else. Result is a gig card → Review → Pay.
 
 **Phase 5 — Roadmap**
+
 - Tree timeline UI with big nodes expanding into subtasks, good icons, percent complete.
 - Client side panel shows published milestones only, realtime.
 
 **Phase 6 — Admin AI**
+
 - Order picker (dropdown/drop-up) listing requests and orders with search.
 - Selecting an order loads deterministic context. Chat with the AI about it.
 - AI proposes roadmap ops and payment items as drafts; Haider approves, then they publish.
 - Rolling summary stored per order so context stays small.
 
 **Phase 7 — Paid edits**
+
 - Client asks the AI for a change → `change_request` with summary and proposed price.
 - In price band: auto-approved and added to payment queue. Outside: waits for admin.
 - After payment, the edit appears in the roadmap as a new milestone.
@@ -167,6 +177,7 @@ RLS principles:
 _(agents append here)_
 
 ### Done
+
 - Audited all SVG sources and recorded `docs/svg-audit.md`.
 - Replaced the favicon and standardized the brand mark to the 24x24 / 1.5px family.
 - Added Supabase `profiles` schema, role setup, profile RLS, and guest-order claim support.
@@ -176,11 +187,18 @@ _(agents append here)_
 - Updated the hidden `/admin` client-account action to invite clients by email.
 - Added guest Buy now form fields, Turnstile support, server-side order insertion, review page, and email/claim-link scaffolding.
 - Added order statuses for the review and payment workflow.
+- Applied the live Supabase accounts, orders, profiles, claim, and payments migrations.
+- Added the `payments` table, RLS, client read access, and hidden-admin-only write access.
+- Added manual-Payoneer payment items, payment status controls, and client/guest payment panels.
+- Added refund/revision terms and expanded privacy documentation.
+- Verified RLS is enabled and anonymous/unauthenticated access is denied or empty.
+- Added `docs/deployment-secrets.md` and `docs/rls-verification.sql`.
 
 ### Remaining
-- Apply `supabase/setup.sql` or the latest generated SQL in Supabase and verify RLS with anonymous, client, and admin sessions.
-- Configure Supabase Google provider and Cloudflare `TURNSTILE_SECRET_KEY` / `VITE_TURNSTILE_SITE_KEY`.
-- Configure `RESEND_API_KEY` and sender/domain settings for confirmation and claim emails.
-- Choose and configure the MVP Payoneer payment-request method, then add provider records and payment status UI.
-- Add `/terms`, `/privacy`, and refund/revision policy verification before real payments.
-- Complete Phase 3 and later work only after explicit approval.
+
+- Configure Supabase Google OAuth callback values.
+- Set Cloudflare `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`.
+- Set Resend API and verified sender-domain values.
+- Create Payoneer payment requests per order and paste their URLs into the admin payment form.
+- Perform live client/admin sessions for final RLS acceptance when real test users are available.
+- Do not start Phase 4 or later work until explicitly requested.

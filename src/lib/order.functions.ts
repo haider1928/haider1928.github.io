@@ -37,10 +37,16 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const turnstileSecret = process.env["TURNSTILE_SECRET_KEY"];
     if (turnstileSecret) {
       if (!data.turnstileToken) {
-        return { ok: false, reason: "invalid_captcha", message: "Please complete the security check." };
+        return {
+          ok: false,
+          reason: "invalid_captcha",
+          message: "Please complete the security check.",
+        };
       }
       const req = getRequest();
-      const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+      const ip =
+        req.headers.get("cf-connecting-ip") ||
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
       const verify = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -52,7 +58,11 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       });
       const captcha = (await verify.json()) as { success?: boolean };
       if (!captcha.success) {
-        return { ok: false, reason: "invalid_captcha", message: "The security check failed. Please try again." };
+        return {
+          ok: false,
+          reason: "invalid_captcha",
+          message: "The security check failed. Please try again.",
+        };
       }
     }
 
@@ -91,7 +101,8 @@ export const createGuestOrder = createServerFn({ method: "POST" })
 
     const resendKey = process.env["RESEND_API_KEY"];
     if (resendKey) {
-      const origin = req.headers.get("origin") || process.env["SITE_URL"] || "https://haidermohsin.com";
+      const origin =
+        req.headers.get("origin") || process.env["SITE_URL"] || "https://haidermohsin.com";
       const link = await admin.auth.admin.generateLink({
         type: "magiclink",
         email: data.email,
@@ -119,12 +130,18 @@ export type GuestOrderView = {
   service_name: string;
   brief_summary: string;
   status: string;
+  payments: Array<{
+    id: string;
+    title: string;
+    description: string;
+    amount_usd: number;
+    status: string;
+    payment_url: string | null;
+  }>;
 };
 
 export const getGuestOrder = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) =>
-    z.object({ id: z.string().uuid() }).parse(input),
-  )
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data }) => {
     const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
     const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -138,5 +155,14 @@ export const getGuestOrder = createServerFn({ method: "GET" })
       .select("id,contact_name,service_name,brief_summary,status")
       .eq("id", data.id)
       .maybeSingle();
-    return (row as GuestOrderView | null) ?? null;
+    if (!row) return null;
+    const { data: paymentRows } = await admin
+      .from("payments")
+      .select("id,title,description,amount_usd,status,payment_url")
+      .eq("order_id", data.id)
+      .order("due_order", { ascending: true });
+    return {
+      ...(row as Omit<GuestOrderView, "payments">),
+      payments: (paymentRows ?? []) as GuestOrderView["payments"],
+    };
   });

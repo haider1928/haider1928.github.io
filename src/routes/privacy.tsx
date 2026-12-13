@@ -16,8 +16,9 @@ export const Route = createFileRoute("/privacy")({
       <div className="mx-auto grid max-w-3xl gap-4 px-4 py-12 leading-relaxed text-muted-foreground">
         <p>
           <b className="text-foreground">What I collect.</b> Only what you type into the request
-          form (name, contact details and answers), plus a one-way hashed version of your IP address
-          used to stop spam.
+          form or guest checkout (name, email, project details and optional links), account details
+          for sign-in, payment status records, and a one-way hashed version of your IP address used
+          to stop spam.
         </p>
         <p>
           <b className="text-foreground">Why.</b> To reply to your request. I don't sell or share
