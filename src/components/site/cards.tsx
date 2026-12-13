@@ -25,10 +25,9 @@ export function ServiceCard({
   wide?: boolean | undefined;
 }) {
   const price = fromPrice(service);
-  const included = [...new Set([...service.includes, ...(service.packages[0]?.features ?? [])])].slice(
-    0,
-    4,
-  );
+  const included = [
+    ...new Set([...service.includes, ...(service.packages[0]?.features ?? [])]),
+  ].slice(0, 4);
   const delivery = service.packages[0]?.delivery;
   return (
     <div
@@ -79,11 +78,17 @@ export function ServiceCard({
           <BuyButton
             name={service.name}
             price={price}
-            fiverrUrl={service.fiverr_url}
             variant="primary"
             className="svc-buy relative z-10"
           />
         </div>
+        <Link
+          to="/assistant"
+          search={{ service: service.slug }}
+          className="relative z-10 mt-3 inline-flex w-fit items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Ask AI about this service <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
       </div>
     </div>
   );

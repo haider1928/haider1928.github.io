@@ -7,8 +7,10 @@ import type { Session } from "@supabase/supabase-js";
 
 const nav = [
   { to: "/services", label: "Services" },
+  { to: "/packages", label: "Packages" },
   { to: "/projects", label: "Projects" },
   { to: "/offers", label: "Offers" },
+  { to: "/assistant", label: "Ask AI" },
   { to: "/achievements", label: "Achievements" },
   { to: "/about", label: "About" },
   { to: "/contact", label: "Contact" },
@@ -25,9 +27,7 @@ export function SiteHeader() {
     return () => data.subscription.unsubscribe();
   }, [sb]);
   return (
-    <header
-      className="sticky top-0 z-40 border-b border-border bg-background [view-transition-name:site-header]"
-    >
+    <header className="sticky top-0 z-40 border-b border-border bg-background [view-transition-name:site-header]">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         <Link
           to="/"

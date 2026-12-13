@@ -22,15 +22,21 @@ import { Toaster } from "@/components/ui/sonner";
 function NotFoundComponent() {
   return (
     <div className="relative grid min-h-[70vh] place-items-center overflow-hidden px-4 py-16">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border"
+      />
       <div className="relative max-w-2xl text-center">
         <div className="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full border border-primary/50 bg-primary/5">
           <span className="font-mono text-3xl font-bold text-primary">404</span>
         </div>
-        <p className="font-mono text-xs uppercase tracking-[0.18em] text-primary">Route not found</p>
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-primary">
+          Route not found
+        </p>
         <h1 className="mt-3 text-5xl font-bold tracking-tight md:text-7xl">Oops, you’re lost.</h1>
         <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted-foreground">
-          This address doesn’t lead anywhere in the system. Head back to the homepage and start again.
+          This address doesn’t lead anywhere in the system. Head back to the homepage and start
+          again.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link
@@ -44,6 +50,13 @@ function NotFoundComponent() {
             className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm"
           >
             Browse services
+          </Link>
+          <Link
+            to="/assistant"
+            search={{ service: undefined }}
+            className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm"
+          >
+            Ask the AI
           </Link>
         </div>
       </div>
@@ -130,11 +143,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           email: "hello@haidermohsin.com",
           jobTitle: "Developer and Cybersecurity Practitioner",
           address: { "@type": "PostalAddress", addressLocality: "Lahore", addressCountry: "PK" },
-          sameAs: [
-            "https://github.com/haider1928",
-            "https://www.fiverr.com/haidermohsinn",
-            "https://instagram.com/haidermohsin_official",
-          ],
+          sameAs: ["https://github.com/haider1928"],
         }),
       },
     ],

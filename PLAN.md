@@ -98,7 +98,7 @@ RLS principles:
 **Phase 1 — Accounts, roles, header**
 
 - Single Sign in / Create account button, My Account after login.
-- `profiles` + role, protected `/account` and hidden `/admin`.
+- `profiles` + role, protected client portal at `/app` and hidden `/admin`.
 - Admin can invite/create client accounts.
 
 **Phase 2 — Services, Buy now, orders (guest + client)**
@@ -182,7 +182,7 @@ _(agents append here)_
 - Replaced the favicon and standardized the brand mark to the 24x24 / 1.5px family.
 - Added Supabase `profiles` schema, role setup, profile RLS, and guest-order claim support.
 - Replaced the header's separate login label with Sign in / Create account, then My Account.
-- Added protected `/account` and kept `/portal` as a compatibility route.
+- Existing `/account` and `/portal` remain compatibility routes; `/app` is the canonical client-portal target for the portal migration.
 - Added email magic-link and Google sign-in; removed password sign-in from the account flow.
 - Updated the hidden `/admin` client-account action to invite clients by email.
 - Added guest Buy now form fields, Turnstile support, server-side order insertion, review page, and email/claim-link scaffolding.
@@ -193,12 +193,20 @@ _(agents append here)_
 - Added refund/revision terms and expanded privacy documentation.
 - Verified RLS is enabled and anonymous/unauthenticated access is denied or empty.
 - Added `docs/deployment-secrets.md` and `docs/rls-verification.sql`.
+- Removed personal Fiverr and Instagram profile references while retaining service-platform descriptions.
+- Rebuilt `/contact` around the assistant, phone, and email, and added service-specific AI entry points across the site.
+- Added the admin-editable `/packages` catalog, server-derived package pricing, and guest package ordering.
+- Added server-enforced guest chat quotas and the Batch A package/RLS migration.
+- Replaced service thumbnails with one tinted 16:10 illustration system and updated `docs/svg-audit.md`.
+- Captured and reviewed service-grid screenshots at 375px, 768px, and 1280px; category filters wrap on mobile.
 
 ### Remaining
 
 - Configure Supabase Google OAuth callback values.
-- Set Cloudflare `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`.
+- Set Cloudflare `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY` before production guest forms.
 - Set Resend API and verified sender-domain values.
 - Create Payoneer payment requests per order and paste their URLs into the admin payment form.
 - Perform live client/admin sessions for final RLS acceptance when real test users are available.
-- Do not start Phase 4 or later work until explicitly requested.
+- Review Batch A in the browser before starting Batch B.
+- Batch B: complete the `/app` client portal, plan-change/cancel workflows, and visible client assistant.
+- Batch C: add the order-context admin assistant and audit/repair admin form controls.

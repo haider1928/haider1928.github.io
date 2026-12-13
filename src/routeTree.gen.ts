@@ -17,6 +17,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as OffersRouteImport } from './routes/offers'
+import { Route as PackagesRouteImport } from './routes/packages'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -65,6 +66,11 @@ const ContactRoute = ContactRouteImport.update({
 const OffersRoute = OffersRouteImport.update({
   id: '/offers',
   path: '/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PackagesRoute = PackagesRouteImport.update({
+  id: '/packages',
+  path: '/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalRoute = PortalRouteImport.update({
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
+  '/packages': typeof PackagesRoute
   '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
+  '/packages': typeof PackagesRoute
   '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
+  '/packages': typeof PackagesRoute
   '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -182,6 +191,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/contact'
     | '/offers'
+    | '/packages'
     | '/portal'
     | '/privacy'
     | '/sitemap.xml'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/contact'
     | '/offers'
+    | '/packages'
     | '/portal'
     | '/privacy'
     | '/sitemap.xml'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/contact'
     | '/offers'
+    | '/packages'
     | '/portal'
     | '/privacy'
     | '/sitemap.xml'
@@ -240,6 +252,7 @@ export interface RootRouteChildren {
   AssistantRoute: typeof AssistantRoute
   ContactRoute: typeof ContactRoute
   OffersRoute: typeof OffersRoute
+  PackagesRoute: typeof PackagesRoute
   PortalRoute: typeof PortalRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -307,6 +320,13 @@ declare module '@tanstack/react-router' {
       path: '/offers'
       fullPath: '/offers'
       preLoaderRoute: typeof OffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/packages': {
+      id: '/packages'
+      path: '/packages'
+      fullPath: '/packages'
+      preLoaderRoute: typeof PackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal': {
@@ -384,6 +404,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssistantRoute: AssistantRoute,
   ContactRoute: ContactRoute,
   OffersRoute: OffersRoute,
+  PackagesRoute: PackagesRoute,
   PortalRoute: PortalRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

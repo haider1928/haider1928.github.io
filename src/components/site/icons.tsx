@@ -12,12 +12,10 @@ import {
   GraduationCap,
   Github,
   Handshake,
-  Instagram,
   Mail,
   Radar,
   ScanSearch,
   Shield,
-  ShoppingBag,
   Terminal,
   Workflow,
   type LucideIcon,
@@ -42,9 +40,7 @@ const map: Record<string, LucideIcon> = {
   briefcase: Briefcase,
   handshake: Handshake,
   github: Github,
-  instagram: Instagram,
   mail: Mail,
-  fiverr: ShoppingBag,
 };
 
 export function Icon({ name, className }: { name: string; className?: string }) {

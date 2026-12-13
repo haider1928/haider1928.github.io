@@ -6,12 +6,11 @@ import type {
   Offer,
   Project,
   Purpose,
+  ProductPackage,
   Service,
   Settings,
   SocialLink,
 } from "./types";
-
-const FIVERR = "https://www.fiverr.com/haidermohsinn";
 
 export const seedSettings: Settings = {
   site_name: "Haider Mohsin",
@@ -32,7 +31,6 @@ export const seedSettings: Settings = {
   skills:
     "Python, TypeScript, React, Node.js, SQL, Supabase, REST APIs, Linux, Burp Suite, Nmap, OWASP Top 10, Recon & OSINT, LLM agents, Automation",
   github_user: "haider1928",
-  fiverr_url: FIVERR,
   // Left empty on purpose: fill these in (Supabase → site_settings) and they appear on the site.
   linkedin_url: "",
   htb_profile_url: "",
@@ -40,14 +38,7 @@ export const seedSettings: Settings = {
 
 export const seedSocials: SocialLink[] = [
   { label: "GitHub", url: "https://github.com/haider1928", icon: "github", sort_order: 1 },
-  { label: "Fiverr", url: FIVERR, icon: "fiverr", sort_order: 2 },
-  {
-    label: "Instagram",
-    url: "https://instagram.com/haidermohsin_official",
-    icon: "instagram",
-    sort_order: 3,
-  },
-  { label: "Email", url: "mailto:hello@haidermohsin.com", icon: "mail", sort_order: 4 },
+  { label: "Email", url: "mailto:hello@haidermohsin.com", icon: "mail", sort_order: 2 },
 ];
 
 export const seedCategories: Category[] = [
@@ -204,7 +195,6 @@ const business = (
     { title: "Launch", body: "I put it online and show you how to run it." },
   ],
   purpose_keys: ["business"],
-  fiverr_url: FIVERR,
   featured: sort_order < 13,
   sort_order,
   packages:
@@ -386,7 +376,6 @@ const rawServices: Service[] = [
       { title: "Launch & handover", body: "Deploy, test, secure, and show you how to run it." },
     ],
     purpose_keys: ["business"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 1,
     packages: [
@@ -463,7 +452,6 @@ const rawServices: Service[] = [
       },
     ],
     purpose_keys: ["security", "business"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 2,
     packages: [
@@ -524,7 +512,6 @@ const rawServices: Service[] = [
       { title: "Summary", body: "A short report: what's wrong, how bad it is, how to fix it." },
     ],
     purpose_keys: ["security", "business", "exploring"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 3,
     packages: [
@@ -580,7 +567,6 @@ const rawServices: Service[] = [
       { title: "Report", body: "A map of your attack surface and what to fix first." },
     ],
     purpose_keys: ["security", "business"],
-    fiverr_url: FIVERR,
     featured: false,
     sort_order: 4,
     packages: [
@@ -628,7 +614,6 @@ const rawServices: Service[] = [
       { title: "Deliver", body: "Code, instructions and a short walkthrough." },
     ],
     purpose_keys: ["business"],
-    fiverr_url: FIVERR,
     featured: false,
     sort_order: 5,
     packages: [
@@ -675,7 +660,6 @@ const rawServices: Service[] = [
       { title: "Run it", body: "Schedule it, monitor it, and hand it over." },
     ],
     purpose_keys: ["business"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 6,
     packages: [
@@ -725,7 +709,6 @@ const rawServices: Service[] = [
       { title: "Ship", body: "Deploy and measure real results." },
     ],
     purpose_keys: ["business", "collaboration"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 7,
     packages: [
@@ -774,7 +757,6 @@ const rawServices: Service[] = [
       { title: "Learn by doing", body: "Regular sessions with practice and feedback." },
     ],
     purpose_keys: ["learn"],
-    fiverr_url: FIVERR,
     featured: true,
     sort_order: 8,
     packages: [
@@ -816,6 +798,76 @@ export const seedServices: Service[] = rawServices.map((s) => ({
   }),
 }));
 
+const packageSelections = [
+  {
+    slug: "website-starter",
+    name: "Website Starter",
+    tagline: "A clear, mobile-first business site to get online.",
+    selections: [{ service_slug: "business-website", package_name: "Basic" }],
+    excluded: [
+      "Third-party subscriptions and domain or hosting costs.",
+      "Features or pages beyond the selected Business Website package.",
+    ],
+    delivery_time: "About 1 week",
+  },
+  {
+    slug: "growth-stack",
+    name: "Growth Stack",
+    tagline: "A business website with a website-based AI chat assistant.",
+    selections: [
+      { service_slug: "business-website", package_name: "Standard" },
+      { service_slug: "ai-chatbot", package_name: "Standard" },
+    ],
+    excluded: [
+      "WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.",
+      "Third-party subscriptions and domain or hosting costs.",
+    ],
+    delivery_time: "Combined timing agreed after scope review",
+  },
+  {
+    slug: "storefront-assistant",
+    name: "Storefront + Assistant",
+    tagline: "An online shop with a website-based AI chat assistant.",
+    selections: [
+      { service_slug: "ecommerce-store", package_name: "Standard" },
+      { service_slug: "ai-chatbot", package_name: "Standard" },
+    ],
+    excluded: [
+      "WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.",
+      "Third-party subscriptions and domain or hosting costs.",
+    ],
+    delivery_time: "Combined timing agreed after scope review",
+  },
+] as const;
+
+export const seedPackages: ProductPackage[] = packageSelections.map((definition, index) => {
+  const selected = definition.selections.map(({ service_slug, package_name }) => {
+    const service = seedServices.find((item) => item.slug === service_slug);
+    const servicePackage = service?.packages.find((item) => item.name === package_name);
+    if (!service || !servicePackage?.price_amount)
+      throw new Error(`Missing catalog price for ${service_slug} / ${package_name}.`);
+    return { service, servicePackage, service_slug, package_name };
+  });
+  return {
+    slug: definition.slug,
+    name: definition.name,
+    tagline: definition.tagline,
+    included_services: selected.map(({ service_slug, package_name }) => ({
+      service_slug,
+      package_name,
+    })),
+    base_price_usd: selected.reduce((total, item) => total + item.servicePackage.price_amount!, 0),
+    discount_percent: 0,
+    included: selected.flatMap(({ service, servicePackage }) =>
+      servicePackage.features.map((feature) => `${service.name}: ${feature}`),
+    ),
+    excluded: [...definition.excluded],
+    delivery_time: definition.delivery_time,
+    active: true,
+    sort_order: index + 1,
+  };
+});
+
 export const seedOffers: Offer[] = [
   {
     slug: "free-consultation",
@@ -828,31 +880,6 @@ export const seedOffers: Offer[] = [
     ends_at: null,
     featured: true,
     sort_order: 1,
-  },
-  {
-    slug: "security-scan-discount",
-    title: "Discounted security scan",
-    description: "First-time clients get a reduced price on a Quick Security Scan for one domain.",
-    badge: "Limited",
-    service_slug: "security-scan",
-    purpose_keys: ["security", "business"],
-    cta_label: "Claim offer",
-    ends_at: null,
-    featured: true,
-    sort_order: 2,
-  },
-  {
-    slug: "student-python-discount",
-    title: "Student discount on Python lessons",
-    description:
-      "Students get a special rate on Python Teaching. Mention your college when you ask.",
-    badge: "Students",
-    service_slug: "python-teaching",
-    purpose_keys: ["learn"],
-    cta_label: "Ask about it",
-    ends_at: null,
-    featured: true,
-    sort_order: 3,
   },
 ];
 

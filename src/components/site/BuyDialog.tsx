@@ -18,7 +18,7 @@ import { toast } from "sonner";
 type BuyProps = {
   name: string;
   price: string;
-  fiverrUrl?: string | null | undefined;
+  packageSlug?: string | undefined;
   size?: "sm" | "lg";
   variant?: "primary" | "outline";
   label?: string;
@@ -29,7 +29,7 @@ type BuyProps = {
 export function BuyButton({
   name,
   price,
-  fiverrUrl,
+  packageSlug,
   size = "sm",
   variant = "outline",
   label = "Buy",
@@ -59,7 +59,7 @@ export function BuyButton({
         onOpenChange={setOpen}
         name={name}
         price={price}
-        fiverrUrl={fiverrUrl}
+        packageSlug={packageSlug}
       />
     </>
   );
@@ -70,18 +70,17 @@ function BuyDialog({
   onOpenChange,
   name,
   price,
-  fiverrUrl,
+  packageSlug,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   name: string;
   price: string;
-  fiverrUrl?: string | null | undefined;
+  packageSlug?: string | undefined;
 }) {
   const { data } = useSuspenseQuery(contentQuery);
   const submitOrder = useServerFn(createGuestOrder);
   const s = data.settings;
-  const fiverr = fiverrUrl || s.fiverr_url;
   const msg = `Hi Haider, I'd like to order: ${name} (${price}).`;
   const row =
     "flex items-center gap-3 rounded-md border border-border p-3 transition-colors hover:border-primary/60";
@@ -104,14 +103,15 @@ function BuyDialog({
   }, [open]);
 
   useEffect(() => {
-    (window as Window & { onTurnstileOrder?: (token: string) => void }).onTurnstileOrder = setTurnstileToken;
+    (window as Window & { onTurnstileOrder?: (token: string) => void }).onTurnstileOrder =
+      setTurnstileToken;
   }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     const result = await submitOrder({
-      data: { name: fullName, email, serviceName: name, brief, links, turnstileToken },
+      data: { name: fullName, email, serviceName: name, packageSlug, brief, links, turnstileToken },
     });
     setBusy(false);
     if (!result.ok) {
@@ -177,7 +177,9 @@ function BuyDialog({
             {busy ? "Saving…" : "Review order"}
           </button>
         </form>
-        <p className="text-sm text-muted-foreground">You'll verify your email before this order can be claimed.</p>
+        <p className="text-sm text-muted-foreground">
+          You'll verify your email before this order can be claimed.
+        </p>
         <div className="grid gap-2">
           {s.whatsapp_number && (
             <a
@@ -225,13 +227,6 @@ function BuyDialog({
                 <span className="text-xs">Profile link coming soon</span>
               </span>
             </div>
-          )}
-          {fiverr && (
-            <a href={fiverr} target="_blank" rel="noopener noreferrer" className={row}>
-              <ShoppingBag className="h-5 w-5 text-primary" />
-              <span className="flex-1 text-sm font-medium">Order on Fiverr</span>
-              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-            </a>
           )}
         </div>
         <div className="flex items-center justify-between gap-3 pt-1">

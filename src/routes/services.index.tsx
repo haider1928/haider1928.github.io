@@ -79,7 +79,7 @@ function Services() {
             className="h-11 w-full rounded-md border border-input bg-card pl-9 pr-3 text-sm"
           />
         </label>
-        <div className="mt-4 flex gap-2 overflow-x-auto p-1" aria-label="Categories">
+        <div className="mt-4 flex flex-wrap gap-2 p-1" aria-label="Categories">
           {[{ slug: "all", name: "All" }, ...data.categories].map((c) => (
             <button
               key={c.slug}

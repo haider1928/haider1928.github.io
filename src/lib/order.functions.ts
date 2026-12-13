@@ -6,6 +6,11 @@ const orderSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(200),
   serviceId: z.string().uuid().optional(),
+  packageSlug: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(80)
+    .optional(),
   serviceName: z.string().trim().min(1).max(120),
   brief: z.string().trim().min(10).max(2000),
   links: z.string().trim().max(1000).optional().default(""),
@@ -20,6 +25,18 @@ async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character] ?? character;
+  });
 
 export const createGuestOrder = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => orderSchema.parse(input))
@@ -71,6 +88,29 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    let orderServiceName = data.serviceName;
+    let packageId: string | null = null;
+    let quotedAmountUsd: number | null = null;
+    if (data.packageSlug) {
+      const { data: selectedPackage, error: packageError } = await admin
+        .from("packages")
+        .select("id,name,final_price_usd")
+        .eq("slug", data.packageSlug)
+        .eq("active", true)
+        .maybeSingle();
+      if (packageError || !selectedPackage) {
+        console.error("Guest package order validation failed", packageError);
+        return {
+          ok: false,
+          reason: "error",
+          message: "That package is no longer available. Refresh the packages page and try again.",
+        };
+      }
+      orderServiceName = selectedPackage.name;
+      packageId = selectedPackage.id;
+      quotedAmountUsd = Number(selectedPackage.final_price_usd);
+    }
+
     const req = getRequest();
     const ip =
       req.headers.get("cf-connecting-ip") ||
@@ -85,9 +125,15 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         contact_name: data.name,
         email: data.email,
         service_id: data.serviceId ?? null,
-        service_name: data.serviceName,
+        package_id: packageId,
+        quoted_amount_usd: quotedAmountUsd,
+        service_name: orderServiceName,
         brief_summary: data.brief,
-        brief_detail: { links: data.links, ip_hash: ipHash },
+        brief_detail: {
+          links: data.links,
+          ip_hash: ipHash,
+          ...(data.packageSlug ? { package_slug: data.packageSlug } : {}),
+        },
         note: data.brief,
         status: "review",
         email_verified: false,
@@ -101,8 +147,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
 
     const resendKey = process.env["RESEND_API_KEY"];
     if (resendKey) {
-      const origin =
-        req.headers.get("origin") || process.env["SITE_URL"] || "https://haidermohsin.com";
+      const origin = new URL(process.env["SITE_URL"] || "https://haidermohsin.com").origin;
       const link = await admin.auth.admin.generateLink({
         type: "magiclink",
         email: data.email,
@@ -116,7 +161,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
           from: process.env["NOTIFY_EMAIL_FROM"] || "Haider Mohsin <orders@haidermohsin.com>",
           to: [data.email],
           subject: "Review your haidermohsin.com order",
-          html: `<p>Hi ${data.name},</p><p>Your order for <b>${data.serviceName}</b> is saved for review.</p><p><a href="${origin}/order/${row.id}">Review your order</a></p>${claimUrl ? `<p><a href="${claimUrl}">Verify your email and claim this order</a></p>` : ""}`,
+          html: `<p>Hi ${escapeHtml(data.name)},</p><p>Your request for <b>${escapeHtml(orderServiceName)}</b> is saved for review.</p>${quotedAmountUsd === null ? "" : `<p>Package list price: $${quotedAmountUsd.toFixed(2)} USD. The amount is not a payment request; scope and payment are confirmed after review.</p>`}<p><a href="${escapeHtml(`${origin}/order/${row.id}`)}">Review your request</a></p>${claimUrl ? `<p><a href="${escapeHtml(claimUrl)}">Verify your email and claim this order</a></p>` : ""}`,
         }),
       });
     }
@@ -130,6 +175,7 @@ export type GuestOrderView = {
   service_name: string;
   brief_summary: string;
   status: string;
+  quoted_amount_usd: number | null;
   payments: Array<{
     id: string;
     title: string;
@@ -152,7 +198,7 @@ export const getGuestOrder = createServerFn({ method: "GET" })
     });
     const { data: row } = await admin
       .from("orders")
-      .select("id,contact_name,service_name,brief_summary,status")
+      .select("id,contact_name,service_name,brief_summary,status,quoted_amount_usd")
       .eq("id", data.id)
       .maybeSingle();
     if (!row) return null;
@@ -163,6 +209,7 @@ export const getGuestOrder = createServerFn({ method: "GET" })
       .order("due_order", { ascending: true });
     return {
       ...(row as Omit<GuestOrderView, "payments">),
+      quoted_amount_usd: row.quoted_amount_usd == null ? null : Number(row.quoted_amount_usd),
       payments: (paymentRows ?? []) as GuestOrderView["payments"],
     };
   });

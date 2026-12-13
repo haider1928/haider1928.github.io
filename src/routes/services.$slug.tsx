@@ -44,7 +44,6 @@ function ServiceDetail() {
     .filter((x) => x.category_slug === s.category_slug && x.slug !== s.slug)
     .slice(0, 3);
   const offers = data.offers.filter((o) => o.service_slug === s.slug);
-  const fiverr = s.fiverr_url || data.settings.fiverr_url;
   const price = fromPrice(s);
   const accent = accentFor(s.category_slug);
 
@@ -60,7 +59,10 @@ function ServiceDetail() {
               / <span>{category?.name.toLowerCase()}</span>
             </nav>
             <h1 className="rise mt-4 text-5xl font-extrabold md:text-6xl">{s.name}</h1>
-            <p className="rise mt-3 text-xl text-muted-foreground" style={{ animationDelay: "40ms" }}>
+            <p
+              className="rise mt-3 text-xl text-muted-foreground"
+              style={{ animationDelay: "40ms" }}
+            >
               {s.tagline}
             </p>
             <p className="rise mt-6 text-2xl font-bold" style={{ animationDelay: "80ms" }}>
@@ -70,26 +72,17 @@ function ServiceDetail() {
               className="rise mt-4 flex flex-wrap items-center gap-x-6 gap-y-3"
               style={{ animationDelay: "80ms" }}
             >
-              <BuyButton
-                name={s.name}
-                price={price}
-                fiverrUrl={s.fiverr_url}
-                size="lg"
-                variant="primary"
-              />
+              <BuyButton name={s.name} price={price} size="lg" variant="primary" />
               <Link to="/contact" className="text-sm font-medium underline underline-offset-4">
                 Send a detailed request
               </Link>
-              {fiverr && (
-                <a
-                  href={fiverr}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-muted-foreground underline underline-offset-4"
-                >
-                  Order on Fiverr
-                </a>
-              )}
+              <Link
+                to="/assistant"
+                search={{ service: s.slug }}
+                className="text-sm font-medium underline underline-offset-4"
+              >
+                Ask AI about this service
+              </Link>
             </div>
           </div>
           <div className="rise surface overflow-hidden" style={{ animationDelay: "40ms" }}>
@@ -98,7 +91,6 @@ function ServiceDetail() {
               category={category?.name}
               thumbnailUrl={s.thumbnail_url}
               accent={accent}
-              intro
             />
           </div>
         </div>
@@ -151,9 +143,7 @@ function ServiceDetail() {
                 <div key={p.name} className="surface flex flex-col p-6">
                   <p className="font-semibold">{p.name}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
-                  <p className="mt-4 text-2xl font-bold">
-                    {packagePrice(p)}
-                  </p>
+                  <p className="mt-4 text-2xl font-bold">{packagePrice(p)}</p>
                   <p className="font-mono text-xs text-muted-foreground">{p.delivery}</p>
                   <ul className="mt-4 grid flex-1 gap-2 text-sm">
                     {p.features.map((f) => (
@@ -166,7 +156,6 @@ function ServiceDetail() {
                   <BuyButton
                     name={`${s.name} · ${p.name}`}
                     price={packagePrice(p)}
-                    fiverrUrl={s.fiverr_url}
                     className="mt-5 h-10 text-sm"
                   />
                 </div>

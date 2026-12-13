@@ -92,12 +92,17 @@ function Home() {
             <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
                 to="/assistant"
+                search={{ service: undefined }}
                 className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
               >
                 Try the AI advisor <ArrowRight className="nudge-arrow h-4 w-4" />
               </Link>
-              <Link to="/services" className="font-medium underline underline-offset-4">Browse services</Link>
-              <Link to="/contact" className="font-medium underline underline-offset-4">Start a project</Link>
+              <Link to="/services" className="font-medium underline underline-offset-4">
+                Browse services
+              </Link>
+              <Link to="/contact" className="font-medium underline underline-offset-4">
+                Start a project
+              </Link>
             </div>
           </div>
           <div className="mx-auto w-full max-w-md md:max-w-none">

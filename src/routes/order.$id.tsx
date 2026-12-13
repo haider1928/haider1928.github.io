@@ -46,6 +46,17 @@ function OrderReview() {
           <dt className="text-xs text-muted-foreground">What you need</dt>
           <dd className="mt-1 whitespace-pre-wrap">{order.brief_summary}</dd>
         </div>
+        {order.quoted_amount_usd !== null && (
+          <div>
+            <dt className="text-xs text-muted-foreground">Package list price</dt>
+            <dd className="mt-1 font-semibold">
+              ${Number(order.quoted_amount_usd).toFixed(2)} USD
+            </dd>
+            <p className="mt-1 text-xs text-muted-foreground">
+              This is not a payment request. Final scope and payment are confirmed after review.
+            </p>
+          </div>
+        )}
         <div>
           <dt className="text-xs text-muted-foreground">Status</dt>
           <dd className="mt-1 font-mono text-sm capitalize">{order.status.replace("_", " ")}</dd>

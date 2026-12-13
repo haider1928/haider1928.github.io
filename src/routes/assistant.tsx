@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AssistantChat } from "@/components/portal/Assistant";
 
 export const Route = createFileRoute("/assistant")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    service: typeof search["service"] === "string" ? search["service"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Ask the AI — Haider Mohsin" },
@@ -12,5 +15,10 @@ export const Route = createFileRoute("/assistant")({
       },
     ],
   }),
-  component: AssistantChat,
+  component: AssistantPage,
 });
+
+function AssistantPage() {
+  const serviceSlug = Route.useSearch()["service"];
+  return <AssistantChat {...(serviceSlug ? { serviceSlug } : {})} />;
+}

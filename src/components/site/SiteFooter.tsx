@@ -38,6 +38,20 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link to="/packages" className="hover:text-foreground">
+                Packages
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/assistant"
+                search={{ service: undefined }}
+                className="hover:text-foreground"
+              >
+                Ask the AI
+              </Link>
+            </li>
+            <li>
               <Link to="/projects" className="hover:text-foreground">
                 Projects
               </Link>

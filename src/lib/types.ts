@@ -18,6 +18,25 @@ export type ServicePackage = {
   sort_order: number;
 };
 
+export type PackageServiceSelection = {
+  service_slug: string;
+  package_name: string;
+};
+
+export type ProductPackage = {
+  slug: string;
+  name: string;
+  tagline: string;
+  included_services: PackageServiceSelection[];
+  base_price_usd: number;
+  discount_percent: number;
+  included: string[];
+  excluded: string[];
+  delivery_time: string;
+  active: boolean;
+  sort_order: number;
+};
+
 export type Faq = { question: string; answer: string; sort_order: number };
 
 export type ProcessStep = { title: string; body: string };
@@ -34,7 +53,6 @@ export type Service = {
   audience: string[];
   process: ProcessStep[];
   purpose_keys: string[];
-  fiverr_url: string | null;
   thumbnail_url?: string | null;
   featured: boolean;
   sort_order: number;
@@ -128,7 +146,6 @@ export type Settings = { [k: string]: string } & {
   about_now: string;
   skills: string;
   github_user: string;
-  fiverr_url: string;
   linkedin_url: string;
   htb_profile_url: string;
 };

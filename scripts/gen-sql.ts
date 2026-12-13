@@ -41,6 +41,71 @@ create policy service_artwork_admin on storage.objects for all to authenticated
   with check (bucket_id = 'service-artwork' and public.is_admin());
 `;
 
+const packageSchema = `create table if not exists public.packages (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  tagline text not null default '',
+  included_services jsonb not null default '[]' check (jsonb_typeof(included_services) = 'array'),
+  base_price_usd numeric(10,2) not null check (base_price_usd >= 0),
+  discount_percent numeric(5,2) not null default 0 check (discount_percent between 0 and 100),
+  final_price_usd numeric(10,2) generated always as
+    (round(base_price_usd * (100 - discount_percent) / 100, 2)) stored,
+  included text[] not null default '{}',
+  excluded text[] not null default '{}',
+  delivery_time text not null default '',
+  active boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+alter table public.packages enable row level security;
+revoke all on public.packages from anon;
+grant select on public.packages to anon, authenticated;
+grant insert, update, delete on public.packages to authenticated;
+grant all on public.packages to service_role;
+drop policy if exists packages_public_read on public.packages;
+create policy packages_public_read on public.packages for select to anon, authenticated using (active);
+drop policy if exists packages_admin_all on public.packages;
+create policy packages_admin_all on public.packages for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists set_updated_at on public.packages;
+create trigger set_updated_at before update on public.packages for each row execute function public.set_updated_at();
+`;
+
+const guestChatSchema = `create table if not exists public.guest_chat_usage (
+  session_hash text primary key check (session_hash ~ '^[0-9a-f]{64}$'),
+  message_count smallint not null default 0 check (message_count between 0 and 5),
+  updated_at timestamptz not null default now());
+alter table public.guest_chat_usage enable row level security;
+revoke all on public.guest_chat_usage from anon, authenticated;
+grant all on public.guest_chat_usage to service_role;
+create or replace function public.consume_guest_chat_message(p_session_hash text)
+returns table (allowed boolean, used integer)
+language plpgsql security definer set search_path = '' as $$
+declare used_count integer;
+begin
+  if p_session_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid chat session hash';
+  end if;
+  insert into public.guest_chat_usage (session_hash, message_count)
+  values (p_session_hash, 1)
+  on conflict (session_hash) do update
+    set message_count = public.guest_chat_usage.message_count + 1,
+        updated_at = now()
+    where public.guest_chat_usage.message_count < 5
+  returning message_count into used_count;
+  if used_count is null then
+    select message_count into used_count
+      from public.guest_chat_usage where session_hash = p_session_hash;
+    return query select false, used_count;
+  else
+    return query select true, used_count;
+  end if;
+end $$;
+revoke all on function public.consume_guest_chat_message(text) from public, anon, authenticated;
+grant execute on function public.consume_guest_chat_message(text) to service_role;
+`;
+
 const schema = `-- haidermohsin.com — full Supabase setup. Safe to re-run.
 -- Paste into Supabase → SQL Editor → Run.
 
@@ -63,6 +128,8 @@ $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
+${guestChatSchema}
+
 -- Content tables -----------------------------------------------------------
 create table if not exists public.site_settings (
   key text primary key, value text not null default '', updated_at timestamptz not null default now());
@@ -82,7 +149,7 @@ create table if not exists public.services (
   category_slug text not null references public.categories(slug) on update cascade,
   name text not null, tagline text not null default '', summary text not null default '', description text not null default '',
   icon text not null default 'code', includes text[] not null default '{}', audience text[] not null default '{}',
-  process jsonb not null default '[]', purpose_keys text[] not null default '{}', fiverr_url text,
+  process jsonb not null default '[]', purpose_keys text[] not null default '{}',
   featured boolean not null default false, sort_order int not null default 0, published boolean not null default true,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 
@@ -94,6 +161,8 @@ create table if not exists public.service_packages (
   constraint service_packages_price_range check ((price_amount is null or (price_amount > 0 and (price_max is null or price_max >= price_amount)))
     and (price_max is null or price_amount is not null)),
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (service_id, name));
+
+${packageSchema}
 
 create table if not exists public.faqs (
   id uuid primary key default gen_random_uuid(), service_id uuid references public.services(id) on delete cascade,
@@ -247,6 +316,8 @@ create table if not exists public.orders (
   contact_name text not null check (char_length(contact_name) between 1 and 100),
   email text not null default '',
   service_id uuid references public.services(id) on delete set null,
+  package_id uuid references public.packages(id) on delete set null,
+  quoted_amount_usd numeric(10,2) check (quoted_amount_usd is null or quoted_amount_usd >= 0),
   service_name text not null default '' check (char_length(service_name) <= 120),
   brief_summary text not null default '' check (char_length(brief_summary) <= 2000),
   brief_detail jsonb not null default '{}',
@@ -259,6 +330,8 @@ alter table public.orders add column if not exists updated_at timestamptz not nu
 alter table public.orders add column if not exists contact_email text;
 alter table public.orders add column if not exists contact_name text;
 alter table public.orders add column if not exists service_id uuid references public.services(id) on delete set null;
+alter table public.orders add column if not exists package_id uuid references public.packages(id) on delete set null;
+alter table public.orders add column if not exists quoted_amount_usd numeric(10,2);
 alter table public.orders add column if not exists brief_summary text not null default '';
 alter table public.orders add column if not exists brief_detail jsonb not null default '{}';
 alter table public.orders add column if not exists email_verified boolean not null default false;
@@ -414,7 +487,6 @@ seed += ins(
     "audience",
     "process",
     "purpose_keys",
-    "fiverr_url",
     "featured",
     "sort_order",
   ],
@@ -428,6 +500,24 @@ for (const s of S.seedServices) {
   for (const f of s.faqs)
     seed += `insert into public.faqs (service_id,question,answer,sort_order) values (${sid},${q(f.question)},${q(f.answer)},${f.sort_order}) on conflict (service_id,question) do nothing;\n`;
 }
+seed += ins(
+  "packages",
+  [
+    "slug",
+    "name",
+    "tagline",
+    "included_services",
+    "base_price_usd",
+    "discount_percent",
+    "included",
+    "excluded",
+    "delivery_time",
+    "active",
+    "sort_order",
+  ],
+  S.seedPackages,
+  "slug",
+);
 seed += ins(
   "offers",
   [
@@ -502,6 +592,23 @@ update public.form_purposes set next_step = 'Curious how secure your own site is
 update public.form_purposes set next_step = 'Start with a Security Scan. First-time clients get a reduced price.' where next_step = 'Want a free quick security check? Start with a Security Scan.';
 update public.projects set live_url = 'https://skillbridge.haidermohsin.com/' where slug = 'skillbridge' and live_url is null;
 update public.site_settings set value = replace(value, 'Pick a service, tap Buy, and I''ll reply personally.', 'Tell me what you need and I''ll reply personally.') where key = 'hero_subtitle';
+update public.offers set published = false
+where slug in ('security-scan-discount', 'student-python-discount');
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'services' and column_name = 'fiverr_url'
+  ) then
+    execute 'update public.services set fiverr_url = null where fiverr_url is not null';
+  end if;
+end $$;
+delete from public.site_settings where key = 'fiverr_url';
+delete from public.social_links
+where lower(url) like '%fiverr.com/%'
+   or lower(url) like '%instagram.com/%'
+   or lower(url) like '%instagr.am/%'
+   or lower(url) like '%ig.me/%';
 insert into public.site_settings (key, value) values ('payment_instructions', '') on conflict (key) do nothing;
 `;
 const out = (schema + seed + fixes).replace(/array\[\]::text\[\]/g, "'{}'::text[]");
@@ -511,9 +618,13 @@ console.log("wrote supabase/setup.sql", out.length);
 // Upgrade for a database that is already seeded: new services, price ranges, case studies.
 const cat = S.seedCategories.find((c) => c.slug === "business-websites")!;
 let up = `-- haidermohsin.com catalog upgrade (Dec 2026). Run once in Supabase -> SQL Editor.
--- Starter price ranges are proposals. Re-running refreshes seeded package prices.
+-- Catalog prices and package selections follow src/lib/seed.ts; existing package edits are preserved.
 begin;
 ${columns}
+${packageSchema}
+${guestChatSchema}
+alter table public.orders add column if not exists package_id uuid references public.packages(id) on delete set null;
+alter table public.orders add column if not exists quoted_amount_usd numeric(10,2);
 ${artworkStorage}`;
 up += ins("categories", ["slug", "name", "description", "icon", "sort_order"], [cat], "slug");
 up += ins(
@@ -530,7 +641,6 @@ up += ins(
     "audience",
     "process",
     "purpose_keys",
-    "fiverr_url",
     "featured",
     "sort_order",
   ],
@@ -542,6 +652,24 @@ for (const s of S.seedServices) {
   for (const p of s.packages)
     up += `insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values (${sid},${q(p.name)},${q(p.description)},${q(p.price_label)},${q(p.price_amount)},${q(p.price_max)},${q(p.currency)},${q(p.delivery)},${q(p.features)},${p.sort_order}) on conflict (service_id,name) do update set price_amount = excluded.price_amount, price_max = excluded.price_max, currency = excluded.currency;\n`;
 }
+up += ins(
+  "packages",
+  [
+    "slug",
+    "name",
+    "tagline",
+    "included_services",
+    "base_price_usd",
+    "discount_percent",
+    "included",
+    "excluded",
+    "delivery_time",
+    "active",
+    "sort_order",
+  ],
+  S.seedPackages,
+  "slug",
+);
 up += ins(
   "projects",
   [
@@ -567,6 +695,126 @@ up += ins(
 );
 for (const p of S.seedProjects)
   up += `update public.projects set problem = ${q(p.problem)}, built = ${q(p.built)}, stack = ${q(p.stack)}, result = ${q(p.result)} where slug = ${q(p.slug)} and problem = '';\n`;
+up += `delete from public.site_settings where key = 'fiverr_url';
+update public.offers set published = false
+where slug in ('security-scan-discount', 'student-python-discount');
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'services' and column_name = 'fiverr_url'
+  ) then
+    execute 'update public.services set fiverr_url = null where fiverr_url is not null';
+  end if;
+end $$;
+delete from public.social_links
+where lower(url) like '%fiverr.com/%'
+   or lower(url) like '%instagram.com/%'
+   or lower(url) like '%instagr.am/%'
+   or lower(url) like '%ig.me/%';
+`;
 up += "commit;\n";
 writeFileSync("supabase/upgrade-2026-12.sql", up.replace(/array\[\]::text\[\]/g, "'{}'::text[]"));
 console.log("wrote supabase/upgrade-2026-12.sql", up.length);
+
+const packageSelections = new Map(
+  S.seedPackages.flatMap((item) =>
+    item.included_services.map((selection) => [
+      `${selection.service_slug}:${selection.package_name}`,
+      selection,
+    ]),
+  ),
+);
+const packageServices = S.seedServices.filter((service) =>
+  [...packageSelections.values()].some((selection) => selection.service_slug === service.slug),
+);
+let batchA = `-- Generated by scripts/gen-sql.ts. Batch A package and guest-chat migration.
+begin;
+${columns}
+${packageSchema}
+${guestChatSchema}
+alter table public.orders add column if not exists package_id uuid references public.packages(id) on delete set null;
+alter table public.orders add column if not exists quoted_amount_usd numeric(10,2);
+${artworkStorage}`;
+batchA += ins(
+  "categories",
+  ["slug", "name", "description", "icon", "sort_order"],
+  S.seedCategories.filter((category) =>
+    packageServices.some((service) => service.category_slug === category.slug),
+  ),
+  "slug",
+);
+batchA += ins(
+  "services",
+  [
+    "slug",
+    "category_slug",
+    "name",
+    "tagline",
+    "summary",
+    "description",
+    "icon",
+    "includes",
+    "audience",
+    "process",
+    "purpose_keys",
+    "featured",
+    "sort_order",
+  ],
+  packageServices,
+  "slug",
+);
+for (const service of packageServices) {
+  for (const selection of packageSelections.values()) {
+    if (selection.service_slug !== service.slug) continue;
+    const item = service.packages.find((candidate) => candidate.name === selection.package_name);
+    if (!item)
+      throw new Error(`Missing package selection ${service.slug}/${selection.package_name}`);
+    batchA += `insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order)
+values ((select id from public.services where slug = ${q(service.slug)}),${q(item.name)},${q(item.description)},${q(item.price_label)},${q(item.price_amount)},${q(item.price_max)},${q(item.currency)},${q(item.delivery)},${q(item.features)},${item.sort_order})
+on conflict (service_id,name) do update set price_amount = excluded.price_amount, price_max = excluded.price_max, currency = excluded.currency;
+`;
+  }
+}
+batchA += ins(
+  "packages",
+  [
+    "slug",
+    "name",
+    "tagline",
+    "included_services",
+    "base_price_usd",
+    "discount_percent",
+    "included",
+    "excluded",
+    "delivery_time",
+    "active",
+    "sort_order",
+  ],
+  S.seedPackages,
+  "slug",
+);
+batchA += `delete from public.site_settings where key = 'fiverr_url';
+update public.offers set published = false
+where slug in ('security-scan-discount', 'student-python-discount');
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'services' and column_name = 'fiverr_url'
+  ) then
+    execute 'update public.services set fiverr_url = null where fiverr_url is not null';
+  end if;
+end $$;
+delete from public.social_links
+where lower(url) like '%fiverr.com/%'
+   or lower(url) like '%instagram.com/%'
+   or lower(url) like '%instagr.am/%'
+   or lower(url) like '%ig.me/%';
+commit;
+`;
+writeFileSync(
+  "supabase/upgrade-batch-a.sql",
+  batchA.replace(/array\[\]::text\[\]/g, "'{}'::text[]"),
+);
+console.log("wrote supabase/upgrade-batch-a.sql", batchA.length);

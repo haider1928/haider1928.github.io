@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { askAssistant } from "@/lib/portal.functions";
+import { contentQuery } from "@/lib/content";
 
 type Photo = { id: string; thumbnail: string; foreign_landing_url: string; creator?: string };
 type Msg = {
@@ -10,6 +12,8 @@ type Msg = {
   services?: { slug: string; name: string }[];
   photos?: Photo[];
   failed?: boolean;
+  limitReached?: boolean;
+  unconfigured?: boolean;
 };
 
 const STARTERS = [
@@ -31,11 +35,30 @@ async function findPhotos(q: string): Promise<Photo[]> {
   }
 }
 
-export function AssistantChat() {
+export function AssistantChat({ serviceSlug }: { serviceSlug?: string }) {
+  const { data } = useSuspenseQuery(contentQuery);
+  const service = data.services.find((item) => item.slug === serviceSlug);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [guestSessionId, setGuestSessionId] = useState("");
   const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (service && !messages.length)
+      setText((current) => current || `Tell me about ${service.name}`);
+  }, [messages.length, service]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("hm-guest-chat-session");
+      const sessionId = saved || crypto.randomUUID();
+      if (!saved) window.localStorage.setItem("hm-guest-chat-session", sessionId);
+      setGuestSessionId(sessionId);
+    } catch {
+      setGuestSessionId(crypto.randomUUID());
+    }
+  }, []);
 
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -51,9 +74,27 @@ export function AssistantChat() {
     try {
       const r = await askAssistant({
         data: {
-          messages: next.filter((m) => !m.failed).slice(-9).map((m) => ({ role: m.role, text: m.text.slice(0, 800) })),
+          serviceSlug: service?.slug,
+          guestSessionId,
+          messages: next
+            .filter((m) => !m.failed)
+            .slice(-9)
+            .map((m) => ({ role: m.role, text: m.text.slice(0, 800) })),
         },
       });
+      if (r.limitReached || r.unconfigured) {
+        setMessages([
+          ...next,
+          {
+            role: "model",
+            text: r.reply,
+            limitReached: r.limitReached,
+            unconfigured: r.unconfigured,
+          },
+        ]);
+        setBusy(false);
+        return;
+      }
       const photos = r.imageQuery ? await findPhotos(r.imageQuery) : [];
       setMessages([...next, { role: "model", text: r.reply, services: r.services, photos }]);
     } catch (e) {
@@ -73,6 +114,11 @@ export function AssistantChat() {
         reference photos for the look. I'm an AI, so confirm details with Haider. Messages are
         processed by Google's AI, so don't share anything private.
       </p>
+      {service && (
+        <p className="mt-4 w-fit rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          About this service: <span className="font-semibold">{service.name}</span>
+        </p>
+      )}
 
       {messages.length === 0 && (
         <ul className="mt-8 flex flex-wrap gap-2" aria-label="Ways to start">
@@ -103,6 +149,16 @@ export function AssistantChat() {
                 <Link to="/contact" className="mt-2 inline-block text-primary underline">
                   Send your question to Haider instead
                 </Link>
+              )}
+              {m.limitReached && (
+                <Link to="/account" className="mt-2 inline-block text-primary underline">
+                  Sign in or create an account to continue
+                </Link>
+              )}
+              {m.unconfigured && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  The site owner needs to configure the server-side AI key.
+                </p>
               )}
               {!!m.services?.length && (
                 <ul className="mt-4 border-t border-border">
@@ -169,7 +225,7 @@ export function AssistantChat() {
         />
         <button
           className="press inline-flex h-12 items-center gap-2 rounded-md bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50"
-          disabled={busy || !text.trim()}
+          disabled={busy || !text.trim() || !guestSessionId}
         >
           Send <SendHorizontal className="h-4 w-4" aria-hidden />
         </button>
