@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Linkedin, Mail, MessageCircle, ShoppingBag } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { contentQuery, waLink } from "@/lib/content";
 import {
   Dialog,
@@ -11,6 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useServerFn } from "@tanstack/react-start";
+import { createGuestOrder } from "@/lib/order.functions";
+import { toast } from "sonner";
 
 type BuyProps = {
   name: string;
@@ -76,30 +79,105 @@ function BuyDialog({
   fiverrUrl?: string | null | undefined;
 }) {
   const { data } = useSuspenseQuery(contentQuery);
+  const submitOrder = useServerFn(createGuestOrder);
   const s = data.settings;
   const fiverr = fiverrUrl || s.fiverr_url;
   const msg = `Hi Haider, I'd like to order: ${name} (${price}).`;
   const row =
     "flex items-center gap-3 rounded-md border border-border p-3 transition-colors hover:border-primary/60";
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [brief, setBrief] = useState("");
+  const [links, setLinks] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const siteKey = import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string | undefined;
+    if (!open || !siteKey || document.querySelector("script[data-turnstile]")) return;
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    script.async = true;
+    script.defer = true;
+    script.setAttribute("data-turnstile", "true");
+    document.head.appendChild(script);
+  }, [open]);
+
+  useEffect(() => {
+    (window as Window & { onTurnstileOrder?: (token: string) => void }).onTurnstileOrder = setTurnstileToken;
+  }, []);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    const result = await submitOrder({
+      data: { name: fullName, email, serviceName: name, brief, links, turnstileToken },
+    });
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("Order saved. Check your email for the review and claim link.");
+    onOpenChange(false);
+    window.location.href = `/order/${result.id}`;
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="surface max-w-md">
         <DialogHeader>
-          <p className="eyebrow">How to order</p>
+          <p className="eyebrow">Guest checkout</p>
           <DialogTitle className="text-xl">{name}</DialogTitle>
           <DialogDescription className="font-mono text-sm text-primary">{price}</DialogDescription>
         </DialogHeader>
-        <Link
-          to="/portal"
-          search={{ buy: name }}
-          className="inline-flex h-11 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
-        >
-          Order from your client account
-        </Link>
-        <p className="text-sm text-muted-foreground">
-          Pick whichever is easiest. I'll reply personally with the scope and next steps.
-        </p>
+        <form className="grid gap-3" onSubmit={submit}>
+          <input
+            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="Your name"
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+          <input
+            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="Email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <textarea
+            className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            placeholder="What do you need?"
+            maxLength={2000}
+            required
+            value={brief}
+            onChange={(e) => setBrief(e.target.value)}
+          />
+          <input
+            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="Optional reference links"
+            value={links}
+            onChange={(e) => setLinks(e.target.value)}
+          />
+          {import.meta.env["VITE_TURNSTILE_SITE_KEY"] && (
+            <div
+              className="cf-turnstile"
+              data-sitekey={import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string}
+              data-callback="onTurnstileOrder"
+            />
+          )}
+          <button
+            className="h-11 rounded-md bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            disabled={busy}
+          >
+            {busy ? "Saving…" : "Review order"}
+          </button>
+        </form>
+        <p className="text-sm text-muted-foreground">You'll verify your email before this order can be claimed.</p>
         <div className="grid gap-2">
           {s.whatsapp_number && (
             <a

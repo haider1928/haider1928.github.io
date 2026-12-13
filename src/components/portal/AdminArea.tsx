@@ -246,7 +246,6 @@ function Projects() {
 function ClientsOrders() {
   const sb = getSupabase()!;
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -263,10 +262,9 @@ function ClientsOrders() {
           e.preventDefault();
           setBusy(true);
           try {
-            await createClientAccount({ data: { token: await token(), email, password } });
-            toast.success("Account created. Send the client their password privately.");
+            await createClientAccount({ data: { token: await token(), email } });
+            toast.success("Invitation sent by email.");
             setEmail("");
-            setPassword("");
           } catch (err) {
             toast.error(message(err));
           }
@@ -283,19 +281,8 @@ function ClientsOrders() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <input
-          className={input}
-          type="password"
-          placeholder="Temporary password (8+ characters)"
-          aria-label="Temporary password"
-          autoComplete="new-password"
-          minLength={8}
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
         <button className={button} disabled={busy}>
-          Create account
+          Invite client
         </button>
       </form>
       <div>
@@ -325,7 +312,7 @@ function ClientsOrders() {
                   void load();
                 }}
               >
-                {["new", "accepted", "paid", "cancelled"].map((s) => (
+                {["review", "awaiting_payment", "in_progress", "delivered", "cancelled", "new", "accepted", "paid"].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>

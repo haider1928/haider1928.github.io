@@ -7,16 +7,12 @@ import { createLimiter } from "./rate-limit";
 
 export const createClientAccount = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
-    z.object({ token: z.string(), email: z.email(), password: z.string().min(8).max(72) }).parse(i),
+    z.object({ token: z.string(), email: z.email() }).parse(i),
   )
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./admin.server");
     const admin = await requireAdmin(data.token);
-    const { error } = await admin.auth.admin.createUser({
-      email: data.email,
-      password: data.password,
-      email_confirm: true,
-    });
+    const { error } = await admin.auth.admin.inviteUserByEmail(data.email);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

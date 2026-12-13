@@ -1,0 +1,142 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+const orderSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(200),
+  serviceId: z.string().uuid().optional(),
+  serviceName: z.string().trim().min(1).max(120),
+  brief: z.string().trim().min(10).max(2000),
+  links: z.string().trim().max(1000).optional().default(""),
+  turnstileToken: z.string().max(5000).optional().default(""),
+});
+
+export type CreateOrderResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: "not_configured" | "invalid_captcha" | "error"; message: string };
+
+async function sha256(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const createGuestOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => orderSchema.parse(input))
+  .handler(async ({ data }): Promise<CreateOrderResult> => {
+    const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey) {
+      return {
+        ok: false,
+        reason: "not_configured",
+        message: "Order storage isn't connected yet.",
+      };
+    }
+
+    const turnstileSecret = process.env["TURNSTILE_SECRET_KEY"];
+    if (turnstileSecret) {
+      if (!data.turnstileToken) {
+        return { ok: false, reason: "invalid_captcha", message: "Please complete the security check." };
+      }
+      const req = getRequest();
+      const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+      const verify = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          secret: turnstileSecret,
+          response: data.turnstileToken,
+          ...(ip ? { remoteip: ip } : {}),
+        }),
+      });
+      const captcha = (await verify.json()) as { success?: boolean };
+      if (!captcha.success) {
+        return { ok: false, reason: "invalid_captcha", message: "The security check failed. Please try again." };
+      }
+    }
+
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const req = getRequest();
+    const ip =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "unknown";
+    const ipHash = await sha256(`${ip}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
+
+    const { data: row, error } = await admin
+      .from("orders")
+      .insert({
+        contact_email: data.email,
+        contact_name: data.name,
+        email: data.email,
+        service_id: data.serviceId ?? null,
+        service_name: data.serviceName,
+        brief_summary: data.brief,
+        brief_detail: { links: data.links, ip_hash: ipHash },
+        note: data.brief,
+        status: "review",
+        email_verified: false,
+      })
+      .select("id")
+      .single();
+    if (error || !row) {
+      console.error("Guest order insert failed", error);
+      return { ok: false, reason: "error", message: "Something went wrong saving your order." };
+    }
+
+    const resendKey = process.env["RESEND_API_KEY"];
+    if (resendKey) {
+      const origin = req.headers.get("origin") || process.env["SITE_URL"] || "https://haidermohsin.com";
+      const link = await admin.auth.admin.generateLink({
+        type: "magiclink",
+        email: data.email,
+        options: { redirectTo: `${origin}/account` },
+      });
+      const claimUrl = link.data?.properties?.action_link;
+      await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: process.env["NOTIFY_EMAIL_FROM"] || "Haider Mohsin <orders@haidermohsin.com>",
+          to: [data.email],
+          subject: "Review your haidermohsin.com order",
+          html: `<p>Hi ${data.name},</p><p>Your order for <b>${data.serviceName}</b> is saved for review.</p><p><a href="${origin}/order/${row.id}">Review your order</a></p>${claimUrl ? `<p><a href="${claimUrl}">Verify your email and claim this order</a></p>` : ""}`,
+        }),
+      });
+    }
+
+    return { ok: true, id: row.id };
+  });
+
+export type GuestOrderView = {
+  id: string;
+  contact_name: string;
+  service_name: string;
+  brief_summary: string;
+  status: string;
+};
+
+export const getGuestOrder = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey) return null;
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: row } = await admin
+      .from("orders")
+      .select("id,contact_name,service_name,brief_summary,status")
+      .eq("id", data.id)
+      .maybeSingle();
+    return (row as GuestOrderView | null) ?? null;
+  });

@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "./BrandMark";
+import { getSupabase } from "@/lib/supabase";
+import type { Session } from "@supabase/supabase-js";
 
 const nav = [
   { to: "/services", label: "Services" },
@@ -14,6 +16,14 @@ const nav = [
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const sb = getSupabase();
+  useEffect(() => {
+    if (!sb) return;
+    sb.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = sb.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    return () => data.subscription.unsubscribe();
+  }, [sb]);
   return (
     <header
       className="sticky top-0 z-40 border-b border-border bg-background [view-transition-name:site-header]"
@@ -43,10 +53,10 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            to="/portal"
+            to="/account"
             className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
-            Client login
+            {session ? "My Account" : "Sign in / Create account"}
           </Link>
           <button
             className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border lg:hidden"

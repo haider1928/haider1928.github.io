@@ -90,6 +90,56 @@ create table if not exists public.form_questions (
   options text[] not null default '{}', required boolean not null default false, sort_order int not null default 0, published boolean not null default true,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (purpose_key, key));
 
+-- Accounts and roles -------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'client' check (role in ('client','admin')),
+  full_name text not null default '',
+  email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+
+alter table public.profiles enable row level security;
+drop policy if exists profiles_own_read on public.profiles;
+create policy profiles_own_read on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_own_update on public.profiles;
+create policy profiles_own_update on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (
+    id = auth.uid()
+    and role = (select p.role from public.profiles p where p.id = auth.uid())
+  );
+drop trigger if exists set_updated_at on public.profiles;
+create trigger set_updated_at before update on public.profiles for each row execute function public.set_updated_at();
+grant select, update on public.profiles to authenticated;
+grant all on public.profiles to service_role;
+
+create or replace function public.handle_new_profile() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, role, full_name, email)
+  values (
+    new.id,
+    case when lower(coalesce(new.email,'')) in (select lower(email) from public.admin_emails) then 'admin' else 'client' end,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.email, '')
+  )
+  on conflict (id) do update set
+    full_name = excluded.full_name,
+    email = excluded.email;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_profile();
+insert into public.profiles (id, role, full_name, email)
+select u.id,
+  case when lower(coalesce(u.email,'')) in (select lower(email) from public.admin_emails) then 'admin' else 'client' end,
+  coalesce(u.raw_user_meta_data ->> 'full_name', ''),
+  coalesce(u.email,'')
+from auth.users u
+on conflict (id) do update set email = excluded.email;
+
 -- Private: submissions -----------------------------------------------------
 create table if not exists public.submissions (
   id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
@@ -148,10 +198,36 @@ create table if not exists public.client_projects (
 
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  email text not null default (auth.jwt() ->> 'email'), service_name text not null check (char_length(service_name) between 1 and 120),
+  updated_at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete set null,
+  contact_email text not null check (char_length(contact_email) between 3 and 200),
+  contact_name text not null check (char_length(contact_name) between 1 and 100),
+  email text not null default '',
+  service_id uuid references public.services(id) on delete set null,
+  service_name text not null default '' check (char_length(service_name) <= 120),
+  brief_summary text not null default '' check (char_length(brief_summary) <= 2000),
+  brief_detail jsonb not null default '{}',
   note text not null default '' check (char_length(note) <= 2000),
-  status text not null default 'new' check (status in ('new','accepted','paid','cancelled')));
+  status text not null default 'review'
+    check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid')),
+  email_verified boolean not null default false,
+  claimed_at timestamptz);
+alter table public.orders add column if not exists updated_at timestamptz not null default now();
+alter table public.orders add column if not exists contact_email text;
+alter table public.orders add column if not exists contact_name text;
+alter table public.orders add column if not exists service_id uuid references public.services(id) on delete set null;
+alter table public.orders add column if not exists brief_summary text not null default '';
+alter table public.orders add column if not exists brief_detail jsonb not null default '{}';
+alter table public.orders add column if not exists email_verified boolean not null default false;
+alter table public.orders add column if not exists claimed_at timestamptz;
+update public.orders
+set contact_email = coalesce(contact_email, email, ''),
+    contact_name = coalesce(contact_name, split_part(coalesce(email,''), '@', 1), 'Guest'),
+    brief_summary = coalesce(brief_summary, note, '');
+alter table public.orders alter column user_id drop not null;
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid'));
 
 alter table public.client_projects enable row level security;
 alter table public.orders enable row level security;
@@ -171,10 +247,44 @@ drop policy if exists own_read on public.orders;
 create policy own_read on public.orders for select to authenticated using (user_id = auth.uid());
 drop policy if exists own_insert on public.orders;
 create policy own_insert on public.orders for insert to authenticated
-  with check (user_id = auth.uid() and status = 'new' and email = (auth.jwt() ->> 'email'));
+  with check (user_id = auth.uid() and status in ('draft','review','new'));
+drop policy if exists own_claim on public.orders;
+create policy own_claim on public.orders for update to authenticated
+  using (
+    user_id is null
+    and email_verified = true
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+  with check (
+    user_id = auth.uid()
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
 
 drop trigger if exists set_updated_at on public.client_projects;
 create trigger set_updated_at before update on public.client_projects for each row execute function public.set_updated_at();
+drop trigger if exists set_updated_at on public.orders;
+create trigger set_updated_at before update on public.orders for each row execute function public.set_updated_at();
+
+create or replace function public.claim_guest_orders() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare claimed_count integer;
+begin
+  if not exists (
+    select 1 from auth.users
+    where id = auth.uid() and email_confirmed_at is not null
+  ) then
+    return 0;
+  end;
+  update public.orders
+  set user_id = auth.uid(), claimed_at = now(), email_verified = true
+  where user_id is null
+    and email_verified = true
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''));
+  get diagnostics claimed_count = row_count;
+  return claimed_count;
+end $$;
+revoke all on function public.claim_guest_orders() from public;
+grant execute on function public.claim_guest_orders() to authenticated;
 
 -- Public showcase: only safe columns of projects marked public. No client emails or timelines.
 create or replace function public.showcase()
@@ -223,9 +333,9 @@ alter table public.projects add column if not exists screenshots text[] not null
 -- Seed data ----------------------------------------------------------------
 insert into public.site_settings (key,value) values
   ('site_name','Haider Mohsin'),
-  ('hero_eyebrow','Developer · Security practitioner · Lahore'),
-  ('hero_title','Software that ships. Systems that hold.'),
-  ('hero_subtitle','Websites for shops and cafés. Security tests for everyone else. I build it, then try to break it before anyone else does.'),
+  ('hero_eyebrow','Independent builder · Connected systems · Lahore'),
+  ('hero_title','Make every part of your business talk.'),
+  ('hero_subtitle','Web apps, AI agents, bookings, payments, Instagram, WhatsApp and backend systems—connected around how your business actually works.'),
   ('email','hello@haidermohsin.com'),
   ('whatsapp_number','923054761992'),
   ('whatsapp_message','Hi Haider, I found you on haidermohsin.com and wanted to ask about'),

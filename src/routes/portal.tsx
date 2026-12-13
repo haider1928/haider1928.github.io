@@ -25,14 +25,20 @@ const input = "h-11 w-full rounded-md border border-input bg-card px-3 text-sm";
 const button =
   "h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50";
 
-function Portal() {
+export function Portal() {
   const sb = getSupabase();
   // undefined = still checking. The session is kept in the browser, so clients stay signed in.
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     if (!sb) return setSession(null);
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    sb.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (data.session) void sb.rpc("claim_guest_orders");
+    });
+    const { data } = sb.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      if (s) void sb.rpc("claim_guest_orders");
+    });
     return () => data.subscription.unsubscribe();
   }, [sb]);
   if (!sb) return <p className="mx-auto max-w-md px-4 py-20">The client portal isn't connected yet.</p>;
@@ -43,9 +49,8 @@ function Portal() {
 function SignIn() {
   const sb = getSupabase()!;
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const back = () => window.location.href;
+  const back = () => `${window.location.origin}/account`;
 
   async function run(action: () => Promise<{ error: { message: string } | null }>, ok?: string) {
     setBusy(true);
@@ -72,26 +77,15 @@ function SignIn() {
         className="mt-4 grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(() => sb.auth.signInWithPassword({ email, password }));
+          void run(
+            () => sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back() } }),
+            "Check your email for your sign-in link.",
+          );
         }}
       >
         <input className={input} type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className={input} type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <button className={button} disabled={busy}>
-          Sign in
-        </button>
-        <button
-          type="button"
-          className="text-sm font-medium text-primary hover:underline"
-          disabled={busy || !email}
-          onClick={() =>
-            run(
-              () => sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back() } }),
-              "Check your email for the sign-in link.",
-            )
-          }
-        >
-          Email me a sign-in link instead
+          Email me a sign-in link
         </button>
       </form>
     </div>
