@@ -227,11 +227,11 @@ function Home() {
       <section className="mx-auto mt-20 max-w-6xl px-4">
         <div
           data-cta
-          className="rounded-lg bg-foreground bg-cover bg-center p-8 text-background md:p-14"
+          className="overflow-hidden rounded-lg bg-[#11141b] bg-cover bg-center p-8 text-foreground md:p-14"
           style={{ backgroundImage: "url('/graphics/home/cta-band-background.svg')" }}
         >
-          <h2 className="text-5xl font-extrabold md:text-7xl">Have something in mind?</h2>
-          <p className="mt-3 max-w-lg opacity-80">
+          <h2 className="text-5xl font-extrabold text-primary md:text-7xl">Have something in mind?</h2>
+          <p className="mt-3 max-w-lg text-foreground/80">
             Tell me what you need. Even a rough idea is enough to start.
           </p>
           <Link

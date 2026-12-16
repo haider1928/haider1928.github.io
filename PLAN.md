@@ -199,14 +199,26 @@ _(agents append here)_
 - Added server-enforced guest chat quotas and the Batch A package/RLS migration.
 - Replaced service thumbnails with one tinted 16:10 illustration system and updated `docs/svg-audit.md`.
 - Captured and reviewed service-grid screenshots at 375px, 768px, and 1280px; category filters wrap on mobile.
+- Confirmed Batch B is installed in the connected Supabase project: `client_order_requests` exists, all public tables have RLS enabled, the client/admin policies and client-project Realtime publication are present.
+- Restricted `is_admin`, `handle_new_profile`, and `claim_guest_orders` execution grants; anonymous users can no longer invoke the internal functions. Kept the safe public `showcase()` projection callable.
+- Guest checkout now fails closed if Turnstile is not configured or its token is missing/invalid.
+- Updated environment examples and deployment/setup guides to match the actual Cloudflare, Supabase, Gemini, Turnstile, and Resend variable names.
+- Verified the database has one admin profile and no client profiles; anonymous SQL privileges are denied for private orders and client-order requests.
 
 ### Remaining
 
 - Configure Supabase Google OAuth callback values.
-- Set Cloudflare `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY` before production guest forms.
+- Verify/configure Cloudflare `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY` before production guest forms.
 - Set Resend API and verified sender-domain values.
+- Configure Supabase Auth SMTP, allowed redirects, and leaked-password protection.
+- Verify/configure the production Cloudflare build variables and Worker secrets from `docs/deployment-secrets.md`.
 - Create Payoneer payment requests per order and paste their URLs into the admin payment form.
-- Perform live client/admin sessions for final RLS acceptance when real test users are available.
-- Review Batch A in the browser before starting Batch B.
-- Batch B: complete the `/app` client portal, plan-change/cancel workflows, and visible client assistant.
+- Create/invite a client test account, then perform live client/admin/anonymous session acceptance checks; policy and privilege metadata is verified, but no client profile exists yet.
 - Batch C: add the order-context admin assistant and audit/repair admin form controls.
+
+### Batch B — implementation update
+
+- Added the canonical `/app` client workspace with Overview, Orders, Roadmap, Plans & services, Payments, Assistant, and Settings tabs. `/portal` remains a compatibility route; header, order review, and sign-in links now use `/app`.
+- Added email-scoped roadmap updates through Supabase Realtime, client-owned order/payment queries, editable profile name, and authenticated Gemini chat without the guest message quota.
+- Added server-verified package-change and cancellation requests, restricted request visibility with RLS, and admin accept/decline review with a client-visible response. Approval records a decision only; it does not silently change order scope, price, payment, or status.
+- Generated `supabase/upgrade-batch-b.sql` from `scripts/gen-sql.ts`; its live migration is now confirmed. Real client/admin account acceptance checks remain outstanding.

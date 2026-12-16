@@ -68,7 +68,7 @@ function OrderReview() {
           taken on this page.
         </p>
         <Link
-          to="/account"
+          to="/app"
           className="inline-flex h-11 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
         >
           Sign in / verify email

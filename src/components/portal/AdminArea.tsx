@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase";
-import { overall, statusFor, type ClientProject, type Order } from "@/lib/portal";
+import {
+  overall,
+  statusFor,
+  type ClientOrderRequest,
+  type ClientProject,
+  type Order,
+} from "@/lib/portal";
 import { createClientAccount, draftTimeline } from "@/lib/portal.functions";
 import { createPaymentItem, setPaymentStatus } from "@/lib/payment.functions";
 import type { Payment } from "@/lib/payments";
@@ -250,6 +256,9 @@ function ClientsOrders() {
   const [email, setEmail] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [clientRequests, setClientRequests] = useState<ClientOrderRequest[]>([]);
+  const [requestResponses, setRequestResponses] = useState<Record<string, string>>({});
+  const [requestLoadError, setRequestLoadError] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState("");
   const [paymentTitle, setPaymentTitle] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -263,6 +272,20 @@ function ClientsOrders() {
       .select("*")
       .order("due_order", { ascending: true });
     setPayments((paymentResult.data ?? []) as Payment[]);
+    const requestResult = await sb
+      .from("client_order_requests")
+      .select("*")
+      .order("created_at", { ascending: false });
+    setRequestLoadError(Boolean(requestResult.error));
+    setClientRequests((requestResult.data ?? []) as ClientOrderRequest[]);
+    setRequestResponses(
+      Object.fromEntries(
+        ((requestResult.data ?? []) as ClientOrderRequest[]).map((request) => [
+          request.id,
+          request.admin_response,
+        ]),
+      ),
+    );
   }, [sb]);
   useEffect(() => void load(), [load]);
 
@@ -448,6 +471,108 @@ function ClientsOrders() {
             </li>
           ))}
         </ul>
+        <section className="mt-10">
+          <h3 className="text-lg font-bold">Package change & cancellation requests</h3>
+          {requestLoadError && (
+            <p className="mt-2 text-sm text-destructive">
+              Requests couldn't be loaded. Run the Batch B migration in Supabase, then refresh.
+            </p>
+          )}
+          {!requestLoadError && !clientRequests.length && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              No client requests are waiting for review.
+            </p>
+          )}
+          <ul className="mt-3 grid gap-3">
+            {clientRequests.map((request) => {
+              const order = orders.find((item) => item.id === request.order_id);
+              return (
+                <li key={request.id} className="surface grid gap-3 p-4">
+                  <div>
+                    <p className="font-semibold">
+                      {request.request_type === "cancel"
+                        ? "Cancellation request"
+                        : "Package change request"}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {order?.service_name || "Order"} · {order?.contact_email || "Client"} ·{" "}
+                      {request.status}
+                    </p>
+                    {request.requested_package_slug && (
+                      <p className="mt-1 text-sm">
+                        Requested package: {request.requested_package_slug}
+                      </p>
+                    )}
+                    {request.message && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm">{request.message}</p>
+                    )}
+                  </div>
+                  <form
+                    className="grid gap-2"
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      setBusy(true);
+                      const status = (event.nativeEvent as SubmitEvent).submitter;
+                      const nextStatus =
+                        status instanceof HTMLButtonElement ? status.value : "accepted";
+                      const { error } = await sb
+                        .from("client_order_requests")
+                        .update({
+                          status: nextStatus,
+                          admin_response: requestResponses[request.id]?.trim() ?? "",
+                        })
+                        .eq("id", request.id);
+                      if (error) toast.error(error.message);
+                      else {
+                        toast.success("Client request updated.");
+                        void load();
+                      }
+                      setBusy(false);
+                    }}
+                  >
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Reply to client
+                      <textarea
+                        className={`${input} h-20 py-2`}
+                        maxLength={1000}
+                        value={requestResponses[request.id] ?? ""}
+                        onChange={(event) =>
+                          setRequestResponses((current) => ({
+                            ...current,
+                            [request.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className={button}
+                        disabled={busy || request.status === "accepted"}
+                        name="status"
+                        value="accepted"
+                      >
+                        Accept request
+                      </button>
+                      <button
+                        type="submit"
+                        className="h-10 rounded-md border border-input px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                        disabled={busy || request.status === "declined"}
+                        name="status"
+                        value="declined"
+                      >
+                        Decline request
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      This records the decision and reply only. Confirm any scope, payment or
+                      cancellation details with the client before changing the order.
+                    </p>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
     </div>
   );

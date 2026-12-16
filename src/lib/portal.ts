@@ -1,5 +1,14 @@
 export const STAGE_ICONS = [
-  "discovery", "design", "build", "content", "payment", "security", "test", "launch", "database", "ai",
+  "discovery",
+  "design",
+  "build",
+  "content",
+  "payment",
+  "security",
+  "test",
+  "launch",
+  "database",
+  "ai",
 ] as const;
 
 export type Task = { title: string; done: boolean };
@@ -28,9 +37,35 @@ export type Order = {
   id: string;
   created_at: string;
   email: string;
+  contact_email: string;
+  contact_name: string;
   service_name: string;
   note: string;
-  status: "new" | "accepted" | "paid" | "cancelled";
+  brief_summary: string;
+  package_id: string | null;
+  quoted_amount_usd: number | null;
+  status:
+    | "draft"
+    | "review"
+    | "awaiting_payment"
+    | "in_progress"
+    | "delivered"
+    | "cancelled"
+    | "new"
+    | "accepted"
+    | "paid";
+};
+
+export type ClientOrderRequest = {
+  id: string;
+  order_id: string;
+  user_id: string;
+  request_type: "change_package" | "cancel";
+  requested_package_slug: string | null;
+  message: string;
+  status: "pending" | "accepted" | "declined";
+  admin_response: string;
+  created_at: string;
 };
 
 export function percent(tasks: Task[]) {

@@ -1,24 +1,30 @@
-# Pixel Perfect Replica
+# haidermohsin.com
 
-Implement exactly the screenshot and nothing else
+Service storefront and client workspace built with TanStack Start, Supabase, and Cloudflare Workers.
+Site content falls back to `src/lib/seed.ts` when Supabase is not configured.
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/6f1c76ea-aa5c-451a-89d7-55989af038c2).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Local development
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+Copy-Item .env.example .env
+bun run dev
 ```
+
+Add local Supabase and Turnstile values to `.env` as needed. Keep server secrets out of `VITE_*`
+variables and never commit `.env`.
+
+## Useful commands
+
+```sh
+bun run typecheck
+bun run test
+bun run build
+```
+
+Cloudflare deploys are built with `bun run build` first; use `bun run deploy` only when intentionally
+deploying from the authenticated Cloudflare account. See [production setup](docs/deployment-secrets.md)
+for Supabase Auth, secrets, email, Turnstile, Gemini, and launch checks.
+
+`supabase/setup.sql` and the upgrade SQL files are generated from `src/lib/seed.ts` and
+`scripts/gen-sql.ts`. Edit those sources, then run `bun scripts/gen-sql.ts`.

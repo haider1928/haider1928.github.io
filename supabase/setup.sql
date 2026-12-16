@@ -18,7 +18,8 @@ language sql stable security definer set search_path = '' as $$
     where u.id = (select auth.uid()) and u.email_confirmed_at is not null)
 $$;
 revoke all on function public.is_admin() from public;
-grant execute on function public.is_admin() to anon, authenticated;
+revoke all on function public.is_admin() from anon;
+grant execute on function public.is_admin() to authenticated;
 
 create table if not exists public.guest_chat_usage (
   session_hash text primary key check (session_hash ~ '^[0-9a-f]{64}$'),
@@ -194,6 +195,7 @@ begin
     email = excluded.email;
   return new;
 end $$;
+revoke all on function public.handle_new_profile() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_profile();
@@ -353,6 +355,7 @@ begin
   return claimed_count;
 end $$;
 revoke all on function public.claim_guest_orders() from public;
+revoke all on function public.claim_guest_orders() from anon;
 grant execute on function public.claim_guest_orders() to authenticated;
 
 create table if not exists public.payments (
@@ -387,6 +390,51 @@ create policy payments_admin_all on public.payments for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 drop trigger if exists set_updated_at on public.payments;
 create trigger set_updated_at before update on public.payments for each row execute function public.set_updated_at();
+
+create table if not exists public.client_order_requests (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  request_type text not null check (request_type in ('change_package','cancel')),
+  requested_package_slug text,
+  message text not null default '' check (char_length(message) <= 1000),
+  status text not null default 'pending' check (status in ('pending','accepted','declined')),
+  admin_response text not null default '' check (char_length(admin_response) <= 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (
+    (request_type = 'change_package' and requested_package_slug is not null)
+    or (request_type = 'cancel' and requested_package_slug is null)
+  ));
+create unique index if not exists one_pending_client_order_request
+  on public.client_order_requests(order_id) where status = 'pending';
+create index if not exists client_order_requests_user_idx
+  on public.client_order_requests(user_id, created_at desc);
+alter table public.client_order_requests enable row level security;
+revoke all on public.client_order_requests from anon;
+grant select, insert, update, delete on public.client_order_requests to authenticated;
+grant all on public.client_order_requests to service_role;
+drop policy if exists client_order_requests_own_read on public.client_order_requests;
+create policy client_order_requests_own_read on public.client_order_requests for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists client_order_requests_admin_all on public.client_order_requests;
+create policy client_order_requests_admin_all on public.client_order_requests for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists set_updated_at on public.client_order_requests;
+create trigger set_updated_at before update on public.client_order_requests
+  for each row execute function public.set_updated_at();
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'client_projects'
+    ) then
+    alter publication supabase_realtime add table public.client_projects;
+  end if;
+end $$;
+
 
 -- Public showcase: only safe columns of projects marked public. No client emails or timelines.
 create or replace function public.showcase()

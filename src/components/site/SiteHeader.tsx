@@ -58,7 +58,7 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            to="/account"
+            to="/app"
             className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
             {session ? "My Account" : "Sign in / Create account"}
