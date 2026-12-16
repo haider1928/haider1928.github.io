@@ -63,6 +63,10 @@ In **Workers & Pages → haider1928-github-io → Settings → Variables and Sec
 | `NOTIFY_EMAIL_FROM` | Runtime variable | Verified sender, e.g. `Website <notifications@haidermohsin.com>` |
 | `NOTIFY_EMAIL_TO` | Runtime variable | Inbox for new order notifications |
 
+The root `wrangler.jsonc` declares the shared production variables and sets `keep_vars: true`,
+so Wrangler deploys keep dashboard-managed variables that are not declared in the file. Secrets
+remain dashboard-managed and are not removed by deploys.
+
 Optional notification channels are `CALLMEBOT_API_KEY`, `WHATSAPP_NOTIFY_TO`,
 `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`,
 `WHATSAPP_TEMPLATE_LANG`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID`. Add only the channel you
