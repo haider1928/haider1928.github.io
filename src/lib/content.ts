@@ -10,7 +10,15 @@ import {
   seedSettings,
   seedSocials,
 } from "./seed";
-import type { Faq, FormQuestion, Project, Purpose, Service, ServicePackage, SiteContent } from "./types";
+import type {
+  Faq,
+  FormQuestion,
+  Project,
+  Purpose,
+  Service,
+  ServicePackage,
+  SiteContent,
+} from "./types";
 
 type Published = { published?: boolean };
 type DbService = Omit<Service, "packages" | "faqs"> & {
@@ -87,7 +95,9 @@ async function loadContent(): Promise<SiteContent> {
         };
       }),
       achievements: (achievements.data ?? []).sort(bySort),
-      socials: (socials.data ?? []).sort(bySort),
+      socials: (socials.data ?? [])
+        .filter((link) => !/(?:fiverr\.com|instagram\.com|instagr\.am|ig\.me)/i.test(link.url))
+        .sort(bySort),
       purposes: (purposes.data ?? [])
         .map((p: DbPurpose) => ({
           ...p,

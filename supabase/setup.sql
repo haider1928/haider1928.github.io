@@ -20,6 +20,40 @@ $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
+create table if not exists public.guest_chat_usage (
+  session_hash text primary key check (session_hash ~ '^[0-9a-f]{64}$'),
+  message_count smallint not null default 0 check (message_count between 0 and 5),
+  updated_at timestamptz not null default now());
+alter table public.guest_chat_usage enable row level security;
+revoke all on public.guest_chat_usage from anon, authenticated;
+grant all on public.guest_chat_usage to service_role;
+create or replace function public.consume_guest_chat_message(p_session_hash text)
+returns table (allowed boolean, used integer)
+language plpgsql security definer set search_path = '' as $$
+declare used_count integer;
+begin
+  if p_session_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid chat session hash';
+  end if;
+  insert into public.guest_chat_usage (session_hash, message_count)
+  values (p_session_hash, 1)
+  on conflict (session_hash) do update
+    set message_count = public.guest_chat_usage.message_count + 1,
+        updated_at = now()
+    where public.guest_chat_usage.message_count < 5
+  returning message_count into used_count;
+  if used_count is null then
+    select message_count into used_count
+      from public.guest_chat_usage where session_hash = p_session_hash;
+    return query select false, used_count;
+  else
+    return query select true, used_count;
+  end if;
+end $$;
+revoke all on function public.consume_guest_chat_message(text) from public, anon, authenticated;
+grant execute on function public.consume_guest_chat_message(text) to service_role;
+
+
 -- Content tables -----------------------------------------------------------
 create table if not exists public.site_settings (
   key text primary key, value text not null default '', updated_at timestamptz not null default now());
@@ -39,7 +73,7 @@ create table if not exists public.services (
   category_slug text not null references public.categories(slug) on update cascade,
   name text not null, tagline text not null default '', summary text not null default '', description text not null default '',
   icon text not null default 'code', includes text[] not null default '{}', audience text[] not null default '{}',
-  process jsonb not null default '[]', purpose_keys text[] not null default '{}', fiverr_url text,
+  process jsonb not null default '[]', purpose_keys text[] not null default '{}',
   featured boolean not null default false, sort_order int not null default 0, published boolean not null default true,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 
@@ -51,6 +85,37 @@ create table if not exists public.service_packages (
   constraint service_packages_price_range check ((price_amount is null or (price_amount > 0 and (price_max is null or price_max >= price_amount)))
     and (price_max is null or price_amount is not null)),
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (service_id, name));
+
+create table if not exists public.packages (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  tagline text not null default '',
+  included_services jsonb not null default '[]' check (jsonb_typeof(included_services) = 'array'),
+  base_price_usd numeric(10,2) not null check (base_price_usd >= 0),
+  discount_percent numeric(5,2) not null default 0 check (discount_percent between 0 and 100),
+  final_price_usd numeric(10,2) generated always as
+    (round(base_price_usd * (100 - discount_percent) / 100, 2)) stored,
+  included text[] not null default '{}',
+  excluded text[] not null default '{}',
+  delivery_time text not null default '',
+  active boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+alter table public.packages enable row level security;
+revoke all on public.packages from anon;
+grant select on public.packages to anon, authenticated;
+grant insert, update, delete on public.packages to authenticated;
+grant all on public.packages to service_role;
+drop policy if exists packages_public_read on public.packages;
+create policy packages_public_read on public.packages for select to anon, authenticated using (active);
+drop policy if exists packages_admin_all on public.packages;
+create policy packages_admin_all on public.packages for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists set_updated_at on public.packages;
+create trigger set_updated_at before update on public.packages for each row execute function public.set_updated_at();
+
 
 create table if not exists public.faqs (
   id uuid primary key default gen_random_uuid(), service_id uuid references public.services(id) on delete cascade,
@@ -89,6 +154,56 @@ create table if not exists public.form_questions (
   type text not null default 'text' check (type in ('text','textarea','select','multiselect','services')),
   options text[] not null default '{}', required boolean not null default false, sort_order int not null default 0, published boolean not null default true,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (purpose_key, key));
+
+-- Accounts and roles -------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'client' check (role in ('client','admin')),
+  full_name text not null default '',
+  email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+
+alter table public.profiles enable row level security;
+drop policy if exists profiles_own_read on public.profiles;
+create policy profiles_own_read on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_own_update on public.profiles;
+create policy profiles_own_update on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (
+    id = auth.uid()
+    and role = (select p.role from public.profiles p where p.id = auth.uid())
+  );
+drop trigger if exists set_updated_at on public.profiles;
+create trigger set_updated_at before update on public.profiles for each row execute function public.set_updated_at();
+grant select, update on public.profiles to authenticated;
+grant all on public.profiles to service_role;
+
+create or replace function public.handle_new_profile() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, role, full_name, email)
+  values (
+    new.id,
+    case when lower(coalesce(new.email,'')) in (select lower(email) from public.admin_emails) then 'admin' else 'client' end,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.email, '')
+  )
+  on conflict (id) do update set
+    full_name = excluded.full_name,
+    email = excluded.email;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_profile();
+insert into public.profiles (id, role, full_name, email)
+select u.id,
+  case when lower(coalesce(u.email,'')) in (select lower(email) from public.admin_emails) then 'admin' else 'client' end,
+  coalesce(u.raw_user_meta_data ->> 'full_name', ''),
+  coalesce(u.email,'')
+from auth.users u
+on conflict (id) do update set email = excluded.email;
 
 -- Private: submissions -----------------------------------------------------
 create table if not exists public.submissions (
@@ -148,10 +263,40 @@ create table if not exists public.client_projects (
 
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  email text not null default (auth.jwt() ->> 'email'), service_name text not null check (char_length(service_name) between 1 and 120),
+  updated_at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete set null,
+  contact_email text not null check (char_length(contact_email) between 3 and 200),
+  contact_name text not null check (char_length(contact_name) between 1 and 100),
+  email text not null default '',
+  service_id uuid references public.services(id) on delete set null,
+  package_id uuid references public.packages(id) on delete set null,
+  quoted_amount_usd numeric(10,2) check (quoted_amount_usd is null or quoted_amount_usd >= 0),
+  service_name text not null default '' check (char_length(service_name) <= 120),
+  brief_summary text not null default '' check (char_length(brief_summary) <= 2000),
+  brief_detail jsonb not null default '{}',
   note text not null default '' check (char_length(note) <= 2000),
-  status text not null default 'new' check (status in ('new','accepted','paid','cancelled')));
+  status text not null default 'review'
+    check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid')),
+  email_verified boolean not null default false,
+  claimed_at timestamptz);
+alter table public.orders add column if not exists updated_at timestamptz not null default now();
+alter table public.orders add column if not exists contact_email text;
+alter table public.orders add column if not exists contact_name text;
+alter table public.orders add column if not exists service_id uuid references public.services(id) on delete set null;
+alter table public.orders add column if not exists package_id uuid references public.packages(id) on delete set null;
+alter table public.orders add column if not exists quoted_amount_usd numeric(10,2);
+alter table public.orders add column if not exists brief_summary text not null default '';
+alter table public.orders add column if not exists brief_detail jsonb not null default '{}';
+alter table public.orders add column if not exists email_verified boolean not null default false;
+alter table public.orders add column if not exists claimed_at timestamptz;
+update public.orders
+set contact_email = coalesce(contact_email, email, ''),
+    contact_name = coalesce(contact_name, split_part(coalesce(email,''), '@', 1), 'Guest'),
+    brief_summary = coalesce(brief_summary, note, '');
+alter table public.orders alter column user_id drop not null;
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid'));
 
 alter table public.client_projects enable row level security;
 alter table public.orders enable row level security;
@@ -171,10 +316,77 @@ drop policy if exists own_read on public.orders;
 create policy own_read on public.orders for select to authenticated using (user_id = auth.uid());
 drop policy if exists own_insert on public.orders;
 create policy own_insert on public.orders for insert to authenticated
-  with check (user_id = auth.uid() and status = 'new' and email = (auth.jwt() ->> 'email'));
+  with check (user_id = auth.uid() and status in ('draft','review','new'));
+drop policy if exists own_claim on public.orders;
+create policy own_claim on public.orders for update to authenticated
+  using (
+    user_id is null
+    and email_verified = true
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+  with check (
+    user_id = auth.uid()
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
 
 drop trigger if exists set_updated_at on public.client_projects;
 create trigger set_updated_at before update on public.client_projects for each row execute function public.set_updated_at();
+drop trigger if exists set_updated_at on public.orders;
+create trigger set_updated_at before update on public.orders for each row execute function public.set_updated_at();
+
+create or replace function public.claim_guest_orders() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare claimed_count integer;
+begin
+  if not exists (
+    select 1 from auth.users
+    where id = auth.uid() and email_confirmed_at is not null
+  ) then
+    return 0;
+  end if;
+  update public.orders
+  set user_id = auth.uid(), claimed_at = now(), email_verified = true
+  where user_id is null
+    and email_verified = true
+    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''));
+  get diagnostics claimed_count = row_count;
+  return claimed_count;
+end $$;
+revoke all on function public.claim_guest_orders() from public;
+grant execute on function public.claim_guest_orders() to authenticated;
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  amount_usd numeric(10,2) not null check (amount_usd > 0),
+  status text not null default 'queued' check (status in ('queued','due','paid','refunded')),
+  provider text not null default 'manual-payoneer',
+  provider_ref text,
+  payment_url text,
+  due_order int not null default 0,
+  paid_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+
+create index if not exists payments_order_idx on public.payments(order_id, due_order);
+alter table public.payments enable row level security;
+revoke all on public.payments from anon;
+grant select on public.payments to authenticated;
+grant all on public.payments to service_role;
+
+drop policy if exists payments_own_read on public.payments;
+create policy payments_own_read on public.payments for select to authenticated
+  using (exists (
+    select 1 from public.orders o
+    where o.id = payments.order_id and o.user_id = auth.uid()
+  ));
+drop policy if exists payments_admin_all on public.payments;
+create policy payments_admin_all on public.payments for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists set_updated_at on public.payments;
+create trigger set_updated_at before update on public.payments for each row execute function public.set_updated_at();
 
 -- Public showcase: only safe columns of projects marked public. No client emails or timelines.
 create or replace function public.showcase()
@@ -223,9 +435,9 @@ alter table public.projects add column if not exists screenshots text[] not null
 -- Seed data ----------------------------------------------------------------
 insert into public.site_settings (key,value) values
   ('site_name','Haider Mohsin'),
-  ('hero_eyebrow','Developer · Security practitioner · Lahore'),
-  ('hero_title','Software that ships. Systems that hold.'),
-  ('hero_subtitle','Websites for shops and cafés. Security tests for everyone else. I build it, then try to break it before anyone else does.'),
+  ('hero_eyebrow','Independent builder · Connected systems · Lahore'),
+  ('hero_title','Make every part of your business talk.'),
+  ('hero_subtitle','Web apps, AI agents, bookings, payments, Instagram, WhatsApp and backend systems—connected around how your business actually works.'),
   ('email','hello@haidermohsin.com'),
   ('whatsapp_number','923054761992'),
   ('whatsapp_message','Hi Haider, I found you on haidermohsin.com and wanted to ask about'),
@@ -238,15 +450,12 @@ Today I work on both sides: I build products for clients and students, and I tes
   ('about_now','Building SkillBridge, a talent marketplace for students of Punjab Group of Colleges, and organising a live attack-and-defend hacking event for student teams.'),
   ('skills','Python, TypeScript, React, Node.js, SQL, Supabase, REST APIs, Linux, Burp Suite, Nmap, OWASP Top 10, Recon & OSINT, LLM agents, Automation'),
   ('github_user','haider1928'),
-  ('fiverr_url','https://www.fiverr.com/haidermohsinn'),
   ('linkedin_url',''),
   ('htb_profile_url','')
 on conflict (key) do nothing;
 insert into public.social_links (label,url,icon,sort_order) values
   ('GitHub','https://github.com/haider1928','github',1),
-  ('Fiverr','https://www.fiverr.com/haidermohsinn','fiverr',2),
-  ('Instagram','https://instagram.com/haidermohsin_official','instagram',3),
-  ('Email','mailto:hello@haidermohsin.com','mail',4)
+  ('Email','mailto:hello@haidermohsin.com','mail',2)
 on conflict (url) do nothing;
 insert into public.categories (slug,name,description,icon,sort_order) values
   ('business-websites','Websites for your business','Ready-shaped websites for shops, cafés and professionals.','store',0),
@@ -255,24 +464,24 @@ insert into public.categories (slug,name,description,icon,sort_order) values
   ('ai-automation','AI & Automation','Agents and scripts that do the busywork.','bot',3),
   ('learning','Learning','Learn Python with a patient, practical tutor.','graduation',4)
 on conflict (slug) do nothing;
-insert into public.services (slug,category_slug,name,tagline,summary,description,icon,includes,audience,process,purpose_keys,fiverr_url,featured,sort_order) values
-  ('coffee-shop-website','business-websites','Coffee Shop Website','Your menu, location and opening hours, looking as good as your coffee.','Your menu, location and opening hours, looking as good as your coffee.','Your menu, location and opening hours, looking as good as your coffee. Built to work well on phones, with a clear scope agreed before any work starts.','coffee',array['Menu you can update','Map, hours and directions','WhatsApp order button','Photo gallery']::text[],array['Cafés and coffee shops','Bakeries and dessert shops']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',true,10),
-  ('restaurant-website','business-websites','Restaurant Website','Menu, reservations and delivery links in one place.','Menu, reservations and delivery links in one place.','Menu, reservations and delivery links in one place. Built to work well on phones, with a clear scope agreed before any work starts.','utensils',array['Digital menu with categories','Table reservation requests','Delivery and WhatsApp links','QR code menu page']::text[],array['Restaurants','Cloud kitchens and food trucks']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',true,11),
-  ('ecommerce-store','business-websites','E-commerce Store','Sell your products online with a catalogue, cart and order dashboard.','Sell your products online with a catalogue, cart and order dashboard.','Sell your products online with a catalogue, cart and order dashboard. Built to work well on phones, with a clear scope agreed before any work starts.','cart',array['Product catalogue and search','Cart and checkout','Order management dashboard','Cash on delivery and bank transfer options']::text[],array['Clothing and craft brands','Shops moving online from Instagram']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',true,12),
-  ('portfolio-website','business-websites','Portfolio Website','A personal site that shows your work and gets you contacted.','A personal site that shows your work and gets you contacted.','A personal site that shows your work and gets you contacted. Built to work well on phones, with a clear scope agreed before any work starts.','user',array['Project gallery','About and contact pages','Search engine basics']::text[],array['Photographers and designers','Students and freelancers']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,13),
-  ('booking-website','business-websites','Booking Website','Let customers request appointments without a phone call.','Let customers request appointments without a phone call.','Let customers request appointments without a phone call. Built to work well on phones, with a clear scope agreed before any work starts.','calendar',array['Service list and time requests','Owner dashboard','Email confirmations']::text[],array['Clinics','Gyms, tutors and consultants']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,14),
-  ('salon-website','business-websites','Salon Website','Services, prices and visit requests for your salon.','Services, prices and visit requests for your salon.','Services, prices and visit requests for your salon. Built to work well on phones, with a clear scope agreed before any work starts.','calendar',array['Service and price list','Visit request with preferred time','WhatsApp booking button','Photos of your work']::text[],array['Hair and beauty salons','Barbers and nail studios']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,16),
-  ('landing-page','business-websites','Landing Page','One focused page that gets people to sign up, call or order.','One focused page that gets people to sign up, call or order.','One focused page that gets people to sign up, call or order. Built to work well on phones, with a clear scope agreed before any work starts.','store',array['One page with a clear action','Contact or sign-up form','Fast on phones','Visitor analytics']::text[],array['Product launches and events','Ad campaigns']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,17),
-  ('business-website','business-websites','Business Website','A multi-page site that explains what you do and brings enquiries.','A multi-page site that explains what you do and brings enquiries.','A multi-page site that explains what you do and brings enquiries. Built to work well on phones, with a clear scope agreed before any work starts.','briefcase',array['Up to six pages','Contact form and map','Content you can edit','Search engine basics']::text[],array['Agencies and consultancies','Local service businesses']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,18),
-  ('ai-chatbot','ai-automation','AI Chat Assistant','An assistant on your website that answers customer questions.','An assistant on your website that answers customer questions.','An assistant on your website that answers customer questions. Built to work well on phones, with a clear scope agreed before any work starts.','bot',array['Trained on your business information','Hand-off to WhatsApp or email','Usage limits to control cost']::text[],array['Shops and service businesses','Teams answering the same questions daily']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,15),
-  ('web-development','development','Web Development','Fast, secure websites and web apps, built properly.','From a polished landing page to a full web app with logins, dashboards and a database.','I design and build modern websites and web applications with clean code, sensible hosting and security baked in from day one, not bolted on later. You get something fast on phones, easy to update and safe to grow.','code',array['Responsive, mobile-first design','Frontend and backend development','Database, logins and admin panels','Basic SEO and analytics setup','Security hardening before launch','Handover notes and a walkthrough']::text[],array['Small businesses that need a real website','Founders validating an idea','Teams replacing a slow or outdated site']::text[],'[{"title":"Discovery call","body":"We agree on goals, pages, features and a realistic timeline."},{"title":"Plan & design","body":"A clear scope and a visual direction you approve before code."},{"title":"Build in the open","body":"Regular previews so you see progress and can steer."},{"title":"Launch & handover","body":"Deploy, test, secure, and show you how to run it."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',true,1),
-  ('pentesting','security','Pentesting','A real attacker''s view of your app, with a fix list.','Manual penetration testing of web apps and APIs, with clear findings and remediation steps.','I test your application the way a motivated attacker would: authentication, access control, injection, business logic and more. Every finding comes with evidence, impact and a practical fix. Testing only happens with your written permission and an agreed scope.','shield',array['Scoping and rules of engagement','Manual testing based on OWASP guidance','Authentication and access-control checks','API and business-logic testing','Written report with severity and fixes','One free retest of fixed issues']::text[],array['Startups before a launch or investor review','Companies handling customer data','Developers who want a second pair of eyes']::text[],'[{"title":"Scope & permission","body":"We define targets, test window and sign a simple authorisation."},{"title":"Recon & mapping","body":"I map the attack surface and how the app really works."},{"title":"Testing","body":"Hands-on testing for vulnerabilities and logic flaws."},{"title":"Report & retest","body":"Clear findings, a debrief call, and a retest once fixed."}]'::jsonb,array['security','business']::text[],'https://www.fiverr.com/haidermohsinn',true,2),
-  ('security-scan','security','Security Scan','A quick health check for your website''s security.','Automated and manual checks for common misconfigurations, outdated software and exposed data.','A lighter, faster alternative to a full pentest. I scan your site for common issues such as missing security headers, weak TLS, exposed files, outdated plugins and known vulnerabilities, then explain what matters in plain language.','scan',array['Security headers and TLS review','Known-vulnerability and version checks','Exposed files and directories','Basic misconfiguration checks','Plain-language summary with priorities']::text[],array['Small business and WordPress sites','Anyone who''s never had a security check','Teams wanting a quick baseline']::text[],'[{"title":"Share your site","body":"Tell me the domain and confirm you own it."},{"title":"Scan","body":"Automated tools plus manual verification to remove false alarms."},{"title":"Summary","body":"A short report: what''s wrong, how bad it is, how to fix it."}]'::jsonb,array['security','business','exploring']::text[],'https://www.fiverr.com/haidermohsinn',true,3),
-  ('recon','security','Recon','See what the internet already knows about you.','Attack-surface and OSINT reconnaissance: subdomains, exposed services, leaked data and more.','Before attackers strike, they research. I map your organisation''s public footprint: domains, subdomains, open services, technologies, leaked credentials and exposed documents, so you can close doors you didn''t know were open.','radar',array['Domain and subdomain discovery','Exposed services and technologies','Public code and credential leak checks','OSINT on public company footprint','Prioritised findings report']::text[],array['Companies preparing for a pentest','Bug bounty programme owners','Teams with lots of legacy domains']::text[],'[{"title":"Scope","body":"Agree which domains and organisation names are in scope."},{"title":"Discovery","body":"Passive and light active recon across public sources."},{"title":"Report","body":"A map of your attack surface and what to fix first."}]'::jsonb,array['security','business']::text[],'https://www.fiverr.com/haidermohsinn',false,4),
-  ('python-development','development','Python Development','Scripts, tools and backends written in clean Python.','Custom Python software: CLIs, APIs, data processing, scrapers and integrations.','Need a tool that does exactly what you want? I write readable, tested Python: from small utilities to APIs and data pipelines, documented so you or your team can maintain them.','terminal',array['Requirements and design','Clean, documented Python code','APIs, CLIs or data pipelines','Basic tests','Setup and usage guide']::text[],array['Businesses with repetitive data work','Developers who need extra hands','Researchers and students with a project']::text[],'[{"title":"Brief","body":"Tell me the problem, inputs and the result you want."},{"title":"Build","body":"I write and test the code, sharing progress along the way."},{"title":"Deliver","body":"Code, instructions and a short walkthrough."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',false,5),
-  ('automation','ai-automation','Automation','Stop doing the same task twice.','Automate spreadsheets, reports, data entry, web tasks and app-to-app workflows.','If you copy, paste, download or click the same things every week, it can probably be automated. I build reliable automations with Python and modern tools that save hours and reduce mistakes.','workflow',array['Workflow review','Automation scripts or integrations','Scheduling and error alerts','Documentation and handover']::text[],array['Small teams drowning in admin','Shops and agencies with manual reporting','Anyone using lots of spreadsheets']::text[],'[{"title":"Map the task","body":"We walk through the workflow step by step."},{"title":"Automate","body":"I build and test the automation with your real data."},{"title":"Run it","body":"Schedule it, monitor it, and hand it over."}]'::jsonb,array['business']::text[],'https://www.fiverr.com/haidermohsinn',true,6),
-  ('agentic-ai-development','ai-automation','Agentic AI Development','AI agents that take real actions, safely.','LLM-powered assistants and agents that use tools, search your data and complete multi-step tasks.','I build AI agents that do more than chat: they look things up, call APIs, fill forms and hand off to humans when needed. With a security background, I pay attention to prompt injection, data leaks and safe permissions.','bot',array['Use-case and feasibility review','Agent design with tools and guardrails','Integration with your data or APIs','Testing for safety and reliability','Deployment and monitoring basics']::text[],array['Businesses exploring practical AI','Support and operations teams','Founders building AI products']::text[],'[{"title":"Use case","body":"Pick a narrow, valuable task for the agent."},{"title":"Prototype","body":"A working demo you can try quickly."},{"title":"Harden","body":"Guardrails, evaluations and safe permissions."},{"title":"Ship","body":"Deploy and measure real results."}]'::jsonb,array['business','collaboration']::text[],'https://www.fiverr.com/haidermohsinn',true,7),
-  ('python-teaching','learning','Python Teaching','Learn Python by building real things.','One-to-one or small-group Python lessons for beginners and intermediates.','Patient, practical lessons tailored to your level and goals, whether that''s passing a course, starting a career, or automating your own work. We learn by building small projects, not memorising syntax.','graduation',array['Level check and learning plan','Live sessions (online)','Hands-on mini projects','Homework and code review','Help with your own projects']::text[],array['Students and complete beginners','Professionals switching careers','Learners stuck on tutorials']::text[],'[{"title":"Intro chat","body":"We talk about your level, goals and schedule."},{"title":"Plan","body":"A personal roadmap of topics and projects."},{"title":"Learn by doing","body":"Regular sessions with practice and feedback."}]'::jsonb,array['learn']::text[],'https://www.fiverr.com/haidermohsinn',true,8)
+insert into public.services (slug,category_slug,name,tagline,summary,description,icon,includes,audience,process,purpose_keys,featured,sort_order) values
+  ('coffee-shop-website','business-websites','Coffee Shop Website','Your menu, location and opening hours, looking as good as your coffee.','Your menu, location and opening hours, looking as good as your coffee.','Your menu, location and opening hours, looking as good as your coffee. Built to work well on phones, with a clear scope agreed before any work starts.','coffee',array['Menu you can update','Map, hours and directions','WhatsApp order button','Photo gallery']::text[],array['Cafés and coffee shops','Bakeries and dessert shops']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],true,10),
+  ('restaurant-website','business-websites','Restaurant Website','Menu, reservations and delivery links in one place.','Menu, reservations and delivery links in one place.','Menu, reservations and delivery links in one place. Built to work well on phones, with a clear scope agreed before any work starts.','utensils',array['Digital menu with categories','Table reservation requests','Delivery and WhatsApp links','QR code menu page']::text[],array['Restaurants','Cloud kitchens and food trucks']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],true,11),
+  ('ecommerce-store','business-websites','E-commerce Store','Sell your products online with a catalogue, cart and order dashboard.','Sell your products online with a catalogue, cart and order dashboard.','Sell your products online with a catalogue, cart and order dashboard. Built to work well on phones, with a clear scope agreed before any work starts.','cart',array['Product catalogue and search','Cart and checkout','Order management dashboard','Cash on delivery and bank transfer options']::text[],array['Clothing and craft brands','Shops moving online from Instagram']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],true,12),
+  ('portfolio-website','business-websites','Portfolio Website','A personal site that shows your work and gets you contacted.','A personal site that shows your work and gets you contacted.','A personal site that shows your work and gets you contacted. Built to work well on phones, with a clear scope agreed before any work starts.','user',array['Project gallery','About and contact pages','Search engine basics']::text[],array['Photographers and designers','Students and freelancers']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,13),
+  ('booking-website','business-websites','Booking Website','Let customers request appointments without a phone call.','Let customers request appointments without a phone call.','Let customers request appointments without a phone call. Built to work well on phones, with a clear scope agreed before any work starts.','calendar',array['Service list and time requests','Owner dashboard','Email confirmations']::text[],array['Clinics','Gyms, tutors and consultants']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,14),
+  ('salon-website','business-websites','Salon Website','Services, prices and visit requests for your salon.','Services, prices and visit requests for your salon.','Services, prices and visit requests for your salon. Built to work well on phones, with a clear scope agreed before any work starts.','calendar',array['Service and price list','Visit request with preferred time','WhatsApp booking button','Photos of your work']::text[],array['Hair and beauty salons','Barbers and nail studios']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,16),
+  ('landing-page','business-websites','Landing Page','One focused page that gets people to sign up, call or order.','One focused page that gets people to sign up, call or order.','One focused page that gets people to sign up, call or order. Built to work well on phones, with a clear scope agreed before any work starts.','store',array['One page with a clear action','Contact or sign-up form','Fast on phones','Visitor analytics']::text[],array['Product launches and events','Ad campaigns']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,17),
+  ('business-website','business-websites','Business Website','A multi-page site that explains what you do and brings enquiries.','A multi-page site that explains what you do and brings enquiries.','A multi-page site that explains what you do and brings enquiries. Built to work well on phones, with a clear scope agreed before any work starts.','briefcase',array['Up to six pages','Contact form and map','Content you can edit','Search engine basics']::text[],array['Agencies and consultancies','Local service businesses']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,18),
+  ('ai-chatbot','ai-automation','AI Chat Assistant','An assistant on your website that answers customer questions.','An assistant on your website that answers customer questions.','An assistant on your website that answers customer questions. Built to work well on phones, with a clear scope agreed before any work starts.','bot',array['Trained on your business information','Hand-off to WhatsApp or email','Usage limits to control cost']::text[],array['Shops and service businesses','Teams answering the same questions daily']::text[],'[{"title":"Talk","body":"You tell me about your business and what the site must do."},{"title":"Design","body":"You approve the look before it is built."},{"title":"Build","body":"Follow progress in your client account."},{"title":"Launch","body":"I put it online and show you how to run it."}]'::jsonb,array['business']::text[],false,15),
+  ('web-development','development','Web Development','Fast, secure websites and web apps, built properly.','From a polished landing page to a full web app with logins, dashboards and a database.','I design and build modern websites and web applications with clean code, sensible hosting and security baked in from day one, not bolted on later. You get something fast on phones, easy to update and safe to grow.','code',array['Responsive, mobile-first design','Frontend and backend development','Database, logins and admin panels','Basic SEO and analytics setup','Security hardening before launch','Handover notes and a walkthrough']::text[],array['Small businesses that need a real website','Founders validating an idea','Teams replacing a slow or outdated site']::text[],'[{"title":"Discovery call","body":"We agree on goals, pages, features and a realistic timeline."},{"title":"Plan & design","body":"A clear scope and a visual direction you approve before code."},{"title":"Build in the open","body":"Regular previews so you see progress and can steer."},{"title":"Launch & handover","body":"Deploy, test, secure, and show you how to run it."}]'::jsonb,array['business']::text[],true,1),
+  ('pentesting','security','Pentesting','A real attacker''s view of your app, with a fix list.','Manual penetration testing of web apps and APIs, with clear findings and remediation steps.','I test your application the way a motivated attacker would: authentication, access control, injection, business logic and more. Every finding comes with evidence, impact and a practical fix. Testing only happens with your written permission and an agreed scope.','shield',array['Scoping and rules of engagement','Manual testing based on OWASP guidance','Authentication and access-control checks','API and business-logic testing','Written report with severity and fixes','One free retest of fixed issues']::text[],array['Startups before a launch or investor review','Companies handling customer data','Developers who want a second pair of eyes']::text[],'[{"title":"Scope & permission","body":"We define targets, test window and sign a simple authorisation."},{"title":"Recon & mapping","body":"I map the attack surface and how the app really works."},{"title":"Testing","body":"Hands-on testing for vulnerabilities and logic flaws."},{"title":"Report & retest","body":"Clear findings, a debrief call, and a retest once fixed."}]'::jsonb,array['security','business']::text[],true,2),
+  ('security-scan','security','Security Scan','A quick health check for your website''s security.','Automated and manual checks for common misconfigurations, outdated software and exposed data.','A lighter, faster alternative to a full pentest. I scan your site for common issues such as missing security headers, weak TLS, exposed files, outdated plugins and known vulnerabilities, then explain what matters in plain language.','scan',array['Security headers and TLS review','Known-vulnerability and version checks','Exposed files and directories','Basic misconfiguration checks','Plain-language summary with priorities']::text[],array['Small business and WordPress sites','Anyone who''s never had a security check','Teams wanting a quick baseline']::text[],'[{"title":"Share your site","body":"Tell me the domain and confirm you own it."},{"title":"Scan","body":"Automated tools plus manual verification to remove false alarms."},{"title":"Summary","body":"A short report: what''s wrong, how bad it is, how to fix it."}]'::jsonb,array['security','business','exploring']::text[],true,3),
+  ('recon','security','Recon','See what the internet already knows about you.','Attack-surface and OSINT reconnaissance: subdomains, exposed services, leaked data and more.','Before attackers strike, they research. I map your organisation''s public footprint: domains, subdomains, open services, technologies, leaked credentials and exposed documents, so you can close doors you didn''t know were open.','radar',array['Domain and subdomain discovery','Exposed services and technologies','Public code and credential leak checks','OSINT on public company footprint','Prioritised findings report']::text[],array['Companies preparing for a pentest','Bug bounty programme owners','Teams with lots of legacy domains']::text[],'[{"title":"Scope","body":"Agree which domains and organisation names are in scope."},{"title":"Discovery","body":"Passive and light active recon across public sources."},{"title":"Report","body":"A map of your attack surface and what to fix first."}]'::jsonb,array['security','business']::text[],false,4),
+  ('python-development','development','Python Development','Scripts, tools and backends written in clean Python.','Custom Python software: CLIs, APIs, data processing, scrapers and integrations.','Need a tool that does exactly what you want? I write readable, tested Python: from small utilities to APIs and data pipelines, documented so you or your team can maintain them.','terminal',array['Requirements and design','Clean, documented Python code','APIs, CLIs or data pipelines','Basic tests','Setup and usage guide']::text[],array['Businesses with repetitive data work','Developers who need extra hands','Researchers and students with a project']::text[],'[{"title":"Brief","body":"Tell me the problem, inputs and the result you want."},{"title":"Build","body":"I write and test the code, sharing progress along the way."},{"title":"Deliver","body":"Code, instructions and a short walkthrough."}]'::jsonb,array['business']::text[],false,5),
+  ('automation','ai-automation','Automation','Stop doing the same task twice.','Automate spreadsheets, reports, data entry, web tasks and app-to-app workflows.','If you copy, paste, download or click the same things every week, it can probably be automated. I build reliable automations with Python and modern tools that save hours and reduce mistakes.','workflow',array['Workflow review','Automation scripts or integrations','Scheduling and error alerts','Documentation and handover']::text[],array['Small teams drowning in admin','Shops and agencies with manual reporting','Anyone using lots of spreadsheets']::text[],'[{"title":"Map the task","body":"We walk through the workflow step by step."},{"title":"Automate","body":"I build and test the automation with your real data."},{"title":"Run it","body":"Schedule it, monitor it, and hand it over."}]'::jsonb,array['business']::text[],true,6),
+  ('agentic-ai-development','ai-automation','Agentic AI Development','AI agents that take real actions, safely.','LLM-powered assistants and agents that use tools, search your data and complete multi-step tasks.','I build AI agents that do more than chat: they look things up, call APIs, fill forms and hand off to humans when needed. With a security background, I pay attention to prompt injection, data leaks and safe permissions.','bot',array['Use-case and feasibility review','Agent design with tools and guardrails','Integration with your data or APIs','Testing for safety and reliability','Deployment and monitoring basics']::text[],array['Businesses exploring practical AI','Support and operations teams','Founders building AI products']::text[],'[{"title":"Use case","body":"Pick a narrow, valuable task for the agent."},{"title":"Prototype","body":"A working demo you can try quickly."},{"title":"Harden","body":"Guardrails, evaluations and safe permissions."},{"title":"Ship","body":"Deploy and measure real results."}]'::jsonb,array['business','collaboration']::text[],true,7),
+  ('python-teaching','learning','Python Teaching','Learn Python by building real things.','One-to-one or small-group Python lessons for beginners and intermediates.','Patient, practical lessons tailored to your level and goals, whether that''s passing a course, starting a career, or automating your own work. We learn by building small projects, not memorising syntax.','graduation',array['Level check and learning plan','Live sessions (online)','Hands-on mini projects','Homework and code review','Help with your own projects']::text[],array['Students and complete beginners','Professionals switching careers','Learners stuck on tutorials']::text[],'[{"title":"Intro chat","body":"We talk about your level, goals and schedule."},{"title":"Plan","body":"A personal roadmap of topics and projects."},{"title":"Learn by doing","body":"Regular sessions with practice and feedback."}]'::jsonb,array['learn']::text[],true,8)
 on conflict (slug) do nothing;
 insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values ((select id from public.services where slug = 'coffee-shop-website'),'Basic','The essentials, online.','Custom quote',1200,2200,'USD','About 1 week',array['Menu you can update','Map, hours and directions','Mobile-friendly']::text[],1) on conflict (service_id,name) do nothing;
 insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values ((select id from public.services where slug = 'coffee-shop-website'),'Standard','Everything listed for this site.','Custom quote',2400,4200,'USD','1–2 weeks',array['Menu you can update','Map, hours and directions','WhatsApp order button','Photo gallery']::text[],2) on conflict (service_id,name) do nothing;
@@ -325,10 +534,13 @@ insert into public.service_packages (service_id,name,description,price_label,pri
 insert into public.service_packages (service_id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order) values ((select id from public.services where slug = 'python-teaching'),'Monthly plan','Regular weekly lessons.','Custom quote',300,900,'USD','4+ sessions',array['Learning plan','Projects','Code review']::text[],2) on conflict (service_id,name) do nothing;
 insert into public.faqs (service_id,question,answer,sort_order) values ((select id from public.services where slug = 'python-teaching'),'Do I need any experience?','No. Complete beginners are very welcome.',1) on conflict (service_id,question) do nothing;
 insert into public.faqs (service_id,question,answer,sort_order) values ((select id from public.services where slug = 'python-teaching'),'Are lessons online?','Yes, online by video call, so you can join from anywhere.',2) on conflict (service_id,question) do nothing;
+insert into public.packages (slug,name,tagline,included_services,base_price_usd,discount_percent,included,excluded,delivery_time,active,sort_order) values
+  ('website-starter','Website Starter','A clear, mobile-first business site to get online.','[{"service_slug":"business-website","package_name":"Basic"}]'::jsonb,2500,0,array['Business Website: Up to six pages','Business Website: Contact form and map','Business Website: Mobile-friendly']::text[],array['Third-party subscriptions and domain or hosting costs.','Features or pages beyond the selected Business Website package.']::text[],'About 1 week',true,1),
+  ('growth-stack','Growth Stack','A business website with a website-based AI chat assistant.','[{"service_slug":"business-website","package_name":"Standard"},{"service_slug":"ai-chatbot","package_name":"Standard"}]'::jsonb,7500,0,array['Business Website: Up to six pages','Business Website: Contact form and map','Business Website: Content you can edit','Business Website: Search engine basics','AI Chat Assistant: Trained on your business information','AI Chat Assistant: Hand-off to WhatsApp or email','AI Chat Assistant: Usage limits to control cost']::text[],array['WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.','Third-party subscriptions and domain or hosting costs.']::text[],'Combined timing agreed after scope review',true,2),
+  ('storefront-assistant','Storefront + Assistant','An online shop with a website-based AI chat assistant.','[{"service_slug":"ecommerce-store","package_name":"Standard"},{"service_slug":"ai-chatbot","package_name":"Standard"}]'::jsonb,9500,0,array['E-commerce Store: Product catalogue and search','E-commerce Store: Cart and checkout','E-commerce Store: Order management dashboard','E-commerce Store: Cash on delivery and bank transfer options','AI Chat Assistant: Trained on your business information','AI Chat Assistant: Hand-off to WhatsApp or email','AI Chat Assistant: Usage limits to control cost']::text[],array['WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.','Third-party subscriptions and domain or hosting costs.']::text[],'Combined timing agreed after scope review',true,3)
+on conflict (slug) do nothing;
 insert into public.offers (slug,title,description,badge,service_slug,purpose_keys,cta_label,ends_at,featured,sort_order) values
-  ('free-consultation','Free 20-minute consultation','Not sure what you need? Book a short call and get honest advice, no obligation.','Free',null,array['business','collaboration','exploring']::text[],'Book a call',null,true,1),
-  ('security-scan-discount','Discounted security scan','First-time clients get a reduced price on a Quick Security Scan for one domain.','Limited','security-scan',array['security','business']::text[],'Claim offer',null,true,2),
-  ('student-python-discount','Student discount on Python lessons','Students get a special rate on Python Teaching. Mention your college when you ask.','Students','python-teaching',array['learn']::text[],'Ask about it',null,true,3)
+  ('free-consultation','Free 20-minute consultation','Not sure what you need? Book a short call and get honest advice, no obligation.','Free',null,array['business','collaboration','exploring']::text[],'Book a call',null,true,1)
 on conflict (slug) do nothing;
 insert into public.projects (problem,built,stack,result,slug,title,summary,description,status,tags,highlights,purpose_keys,repo_url,live_url,featured,sort_order) values
   ('Students of Punjab Group of Colleges need a place to show their skills and get paid work.','A marketplace where students buy and sell skills.',array['React','Vite','TypeScript','Tailwind','Supabase']::text[],'The first version is live and still in development.','skillbridge','SkillBridge','A talent marketplace connecting students of Punjab Group of Colleges with real work.','SkillBridge helps students showcase their skills and find freelance and internship opportunities, while giving local businesses an easy way to hire young talent. It''s currently in development.','in_development',array['Marketplace','Web app','Students']::text[],array['Student profiles and skill showcases','Gigs and opportunities board','Built for Punjab Group of Colleges']::text[],array['business','collaboration','exploring']::text[],null,'https://skillbridge.haidermohsin.com/',true,1),
@@ -388,4 +600,21 @@ update public.form_purposes set next_step = 'Curious how secure your own site is
 update public.form_purposes set next_step = 'Start with a Security Scan. First-time clients get a reduced price.' where next_step = 'Want a free quick security check? Start with a Security Scan.';
 update public.projects set live_url = 'https://skillbridge.haidermohsin.com/' where slug = 'skillbridge' and live_url is null;
 update public.site_settings set value = replace(value, 'Pick a service, tap Buy, and I''ll reply personally.', 'Tell me what you need and I''ll reply personally.') where key = 'hero_subtitle';
+update public.offers set published = false
+where slug in ('security-scan-discount', 'student-python-discount');
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'services' and column_name = 'fiverr_url'
+  ) then
+    execute 'update public.services set fiverr_url = null where fiverr_url is not null';
+  end if;
+end $$;
+delete from public.site_settings where key = 'fiverr_url';
+delete from public.social_links
+where lower(url) like '%fiverr.com/%'
+   or lower(url) like '%instagram.com/%'
+   or lower(url) like '%instagr.am/%'
+   or lower(url) like '%ig.me/%';
 insert into public.site_settings (key, value) values ('payment_instructions', '') on conflict (key) do nothing;

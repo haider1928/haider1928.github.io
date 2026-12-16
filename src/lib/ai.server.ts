@@ -8,6 +8,10 @@ function keys() {
   return [...new Set(list.map((k) => k.trim()).filter(Boolean))];
 }
 
+export function isGeminiConfigured() {
+  return keys().length > 0;
+}
+
 type Msg = { role: "user" | "model"; text: string };
 
 export async function geminiJson(system: string, messages: Msg[]): Promise<unknown> {
@@ -53,5 +57,7 @@ export async function geminiJson(system: string, messages: Msg[]): Promise<unkno
       }
     }
   }
-  throw new Error("The AI is unavailable: every key failed or hit its limit. Please try again later.");
+  throw new Error(
+    "The AI is unavailable: every key failed or hit its limit. Please try again later.",
+  );
 }

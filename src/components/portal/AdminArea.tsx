@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase";
 import { overall, statusFor, type ClientProject, type Order } from "@/lib/portal";
 import { createClientAccount, draftTimeline } from "@/lib/portal.functions";
+import { createPaymentItem, setPaymentStatus } from "@/lib/payment.functions";
+import type { Payment } from "@/lib/payments";
 import { TimelineView } from "./Timeline";
 
 const input = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm";
@@ -246,12 +248,21 @@ function Projects() {
 function ClientsOrders() {
   const sb = getSupabase()!;
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [paymentOrderId, setPaymentOrderId] = useState("");
+  const [paymentTitle, setPaymentTitle] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentUrl, setPaymentUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const { data } = await sb.from("orders").select("*").order("created_at", { ascending: false });
     setOrders((data ?? []) as Order[]);
+    const paymentResult = await sb
+      .from("payments")
+      .select("*")
+      .order("due_order", { ascending: true });
+    setPayments((paymentResult.data ?? []) as Payment[]);
   }, [sb]);
   useEffect(() => void load(), [load]);
 
@@ -263,10 +274,9 @@ function ClientsOrders() {
           e.preventDefault();
           setBusy(true);
           try {
-            await createClientAccount({ data: { token: await token(), email, password } });
-            toast.success("Account created. Send the client their password privately.");
+            await createClientAccount({ data: { token: await token(), email } });
+            toast.success("Invitation sent by email.");
             setEmail("");
-            setPassword("");
           } catch (err) {
             toast.error(message(err));
           }
@@ -283,23 +293,86 @@ function ClientsOrders() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <input
-          className={input}
-          type="password"
-          placeholder="Temporary password (8+ characters)"
-          aria-label="Temporary password"
-          autoComplete="new-password"
-          minLength={8}
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
         <button className={button} disabled={busy}>
-          Create account
+          Invite client
         </button>
       </form>
       <div>
         <h2 className="text-lg font-bold">Orders</h2>
+        <form
+          className="surface mt-3 grid gap-2 p-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setBusy(true);
+            try {
+              await createPaymentItem({
+                data: {
+                  token: await token(),
+                  orderId: paymentOrderId,
+                  title: paymentTitle,
+                  amountUsd: Number(paymentAmount),
+                  status: "due",
+                  paymentUrl,
+                },
+              });
+              toast.success("Payment item added.");
+              setPaymentOrderId("");
+              setPaymentTitle("");
+              setPaymentAmount("");
+              setPaymentUrl("");
+              void load();
+            } catch (err) {
+              toast.error(message(err));
+            }
+            setBusy(false);
+          }}
+        >
+          <h3 className="text-sm font-bold">Add Payoneer payment</h3>
+          <select
+            className={input}
+            aria-label="Order"
+            required
+            value={paymentOrderId}
+            onChange={(event) => setPaymentOrderId(event.target.value)}
+          >
+            <option value="">Choose order</option>
+            {orders.map((order) => (
+              <option key={order.id} value={order.id}>
+                {order.service_name} · {order.email}
+              </option>
+            ))}
+          </select>
+          <input
+            className={input}
+            aria-label="Payment title"
+            placeholder="Deposit / milestone"
+            required
+            value={paymentTitle}
+            onChange={(event) => setPaymentTitle(event.target.value)}
+          />
+          <input
+            className={input}
+            aria-label="Amount in USD"
+            type="number"
+            min="1"
+            step="0.01"
+            placeholder="Amount USD"
+            required
+            value={paymentAmount}
+            onChange={(event) => setPaymentAmount(event.target.value)}
+          />
+          <input
+            className={input}
+            aria-label="Payoneer payment request URL"
+            type="url"
+            placeholder="https://..."
+            value={paymentUrl}
+            onChange={(event) => setPaymentUrl(event.target.value)}
+          />
+          <button className={button} disabled={busy}>
+            Add payment
+          </button>
+        </form>
         {!orders.length && <p className="mt-2 text-muted-foreground">No orders yet.</p>}
         <ul className="mt-3 grid gap-2">
           {orders.map((o) => (
@@ -311,6 +384,40 @@ function ClientsOrders() {
                 <b className="block">{o.service_name}</b>
                 {o.email} · {new Date(o.created_at).toLocaleDateString()}
                 {o.note && <span className="block text-muted-foreground">{o.note}</span>}
+                {payments
+                  .filter((payment) => payment.order_id === o.id)
+                  .map((payment) => (
+                    <span key={payment.id} className="mt-2 flex items-center gap-2">
+                      <span>
+                        {payment.title} · ${Number(payment.amount_usd).toFixed(2)}
+                      </span>
+                      <select
+                        className="h-8 rounded-md border bg-card px-2"
+                        aria-label={`${payment.title} status`}
+                        value={payment.status}
+                        onChange={async (event) => {
+                          try {
+                            await setPaymentStatus({
+                              data: {
+                                token: await token(),
+                                paymentId: payment.id,
+                                status: event.target.value as Payment["status"],
+                              },
+                            });
+                            void load();
+                          } catch (err) {
+                            toast.error(message(err));
+                          }
+                        }}
+                      >
+                        {["queued", "due", "paid", "refunded"].map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
+                  ))}
               </span>
               <select
                 className="h-9 rounded-md border bg-card px-2"
@@ -325,7 +432,16 @@ function ClientsOrders() {
                   void load();
                 }}
               >
-                {["new", "accepted", "paid", "cancelled"].map((s) => (
+                {[
+                  "review",
+                  "awaiting_payment",
+                  "in_progress",
+                  "delivered",
+                  "cancelled",
+                  "new",
+                  "accepted",
+                  "paid",
+                ].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>

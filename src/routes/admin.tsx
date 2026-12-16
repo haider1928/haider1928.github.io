@@ -7,6 +7,7 @@ import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { AdminArea } from "@/components/portal/AdminArea";
 import { RepoArtworkManager } from "@/components/portal/RepoArtworkManager";
 import { ServiceCatalogManager } from "@/components/portal/ServiceCatalogManager";
+import { PackageCatalogManager } from "@/components/portal/PackageCatalogManager";
 import { waLink } from "@/lib/content";
 import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/types";
 
@@ -239,7 +240,9 @@ function Dashboard({ email }: { email: string }) {
   const [service, setService] = useState("all");
   const [from, setFrom] = useState("");
   const [open, setOpen] = useState<Sub | null>(null);
-  const [tab, setTab] = useState<"inbox" | "content" | "catalog" | "repo-artwork">("inbox");
+  const [tab, setTab] = useState<"inbox" | "content" | "catalog" | "packages" | "repo-artwork">(
+    "inbox",
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -353,6 +356,12 @@ function Dashboard({ email }: { email: string }) {
             Service catalog
           </button>
           <button
+            onClick={() => setTab("packages")}
+            className={`h-9 rounded-md px-3 text-sm ${tab === "packages" ? "bg-secondary" : ""}`}
+          >
+            Packages
+          </button>
+          <button
             onClick={() => setTab("repo-artwork")}
             className={`h-9 rounded-md px-3 text-sm ${tab === "repo-artwork" ? "bg-secondary" : ""}`}
           >
@@ -369,6 +378,8 @@ function Dashboard({ email }: { email: string }) {
 
       {tab === "catalog" ? (
         <ServiceCatalogManager />
+      ) : tab === "packages" ? (
+        <PackageCatalogManager />
       ) : tab === "repo-artwork" ? (
         <RepoArtworkManager />
       ) : tab === "content" ? (

@@ -1,0 +1,23 @@
+export type PaymentStatus = "queued" | "due" | "paid" | "refunded";
+
+export type Payment = {
+  id: string;
+  order_id: string;
+  title: string;
+  description: string;
+  amount_usd: number;
+  status: PaymentStatus;
+  provider: string;
+  provider_ref: string | null;
+  payment_url: string | null;
+  due_order: number;
+  paid_at: string | null;
+};
+
+export interface PaymentProvider {
+  createPayment(
+    payment: Omit<Payment, "id" | "paid_at">,
+  ): Promise<Pick<Payment, "provider_ref" | "payment_url">>;
+  verifyWebhook(request: Request): Promise<{ providerRef: string } | null>;
+  markPaid(paymentId: string): Promise<void>;
+}

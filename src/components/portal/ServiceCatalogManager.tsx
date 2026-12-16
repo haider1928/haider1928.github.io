@@ -20,7 +20,6 @@ type ServiceRow = {
   icon: string;
   includes: string[];
   audience: string[];
-  fiverr_url: string | null;
   featured: boolean;
   sort_order: number;
   published: boolean;
@@ -42,22 +41,7 @@ const textArea =
 const currencies = ["USD", "CAD", "EUR"] as const;
 const bucket = "service-artwork";
 const artworkStyles = `
-.art{font-family:"Instrument Sans",system-ui,sans-serif;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.art text{stroke:none}.art .f-fg{fill:#f1f3f8}.art .f-mu{fill:#9ea5b2}
-.art .f-ac,.art .f-lime{fill:#c0f447}.art .f-on{fill:#0b0f18}
-.art .f-bg{fill:#090b10}.art .f-panel{fill:#12151b}
-.art .s-fg{stroke:#f1f3f8}.art .s-mu{stroke:#626d7a}.art .s-faint{stroke:#3a424c}
-.art .s-ac{stroke:#c0f447}.art .s-bg{stroke:#090b10}
-.art .f-cream{fill:#ead9b8}.art .f-coffee{fill:#68422d}.art .f-coffee-2{fill:#9a5d38}
-.art .f-crema{fill:#c9944f}.art .f-paper{fill:#e7ded0}.art .f-tomato{fill:#c8664a}
-.art .f-sage{fill:#8fa37c}.art .f-skin{fill:#d8a281}.art .f-rose{fill:#d77f85}
-.art .f-gold{fill:#d9ad54}.art .f-sky{fill:#89aeca}.art .f-pasta{fill:#e7b85b}
-.art .s-cream{stroke:#ead9b8}.art .s-coffee{stroke:#68422d}.art .s-coffee-2{stroke:#9a5d38}
-.art .s-crema{stroke:#c9944f}.art .s-sage{stroke:#8fa37c}.art .s-rose{stroke:#d77f85}
-.art .s-gold{stroke:#d9ad54}.art .s-pasta{stroke:#9b6530}
-.art .a-pop,.art .a-in,.art .a-draw{opacity:1}
-.art .a-out{opacity:0}.art .a-draw{stroke-dasharray:none;stroke-dashoffset:0}
-.art .a-lift{transform:translateY(-8px)}.art .a-grow{transform:scaleX(1)}
+.service-art-svg{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 `;
 
 const emptyService = (category_slug: string): ServiceDraft => ({
@@ -70,7 +54,6 @@ const emptyService = (category_slug: string): ServiceDraft => ({
   icon: "code",
   includes: "",
   audience: "",
-  fiverr_url: "https://www.fiverr.com/haidermohsinn",
   featured: false,
   sort_order: 0,
   published: true,
@@ -119,7 +102,7 @@ export function ServiceCatalogManager() {
       sb
         .from("services")
         .select(
-          "id,slug,category_slug,name,tagline,summary,description,icon,includes,audience,fiverr_url,featured,sort_order,published,thumbnail_url,service_packages(id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order,published)",
+          "id,slug,category_slug,name,tagline,summary,description,icon,includes,audience,featured,sort_order,published,thumbnail_url,service_packages(id,name,description,price_label,price_amount,price_max,currency,delivery,features,sort_order,published)",
         )
         .order("sort_order"),
       sb
@@ -339,7 +322,18 @@ export function ServiceCatalogManager() {
         const svg = renderToStaticMarkup(
           createElement(
             "svg",
-            { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 400 300", className: "art" },
+            {
+              xmlns: "http://www.w3.org/2000/svg",
+              viewBox: "0 0 320 200",
+              preserveAspectRatio: "xMidYMid meet",
+              className: "service-art-svg",
+              style: {
+                "--art-accent": "#b6c957",
+                "--art-surface": "#151a1e",
+                "--art-panel": "#1c2329",
+                "--art-line": "#414d54",
+              },
+            },
             createElement("style", null, artworkStyles),
             createElement(draw),
           ),

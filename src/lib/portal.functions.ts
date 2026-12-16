@@ -6,17 +6,11 @@ import { fromPrice } from "./price";
 import { createLimiter } from "./rate-limit";
 
 export const createClientAccount = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) =>
-    z.object({ token: z.string(), email: z.email(), password: z.string().min(8).max(72) }).parse(i),
-  )
+  .inputValidator((i: unknown) => z.object({ token: z.string(), email: z.email() }).parse(i))
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./admin.server");
     const admin = await requireAdmin(data.token);
-    const { error } = await admin.auth.admin.createUser({
-      email: data.email,
-      password: data.password,
-      email_confirm: true,
-    });
+    const { error } = await admin.auth.admin.inviteUserByEmail(data.email);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -71,16 +65,42 @@ export const askAssistant = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z
       .object({
+        guestSessionId: z.string().uuid(),
         messages: z
           .array(z.object({ role: z.enum(["user", "model"]), text: z.string().max(800) }))
           .min(1)
           .max(10),
+        serviceSlug: z.string().max(80).optional(),
       })
       .parse(i),
   )
   .handler(async ({ data }) => {
     const ip = getRequest().headers.get("cf-connecting-ip") ?? "unknown";
     if (!allow(ip)) throw new Error("That's a lot of questions. Try again in a few minutes.");
+
+    const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey) {
+      return {
+        reply:
+          "The AI assistant is temporarily unavailable because chat storage is not configured.",
+        imageQuery: "",
+        services: [],
+        limitReached: false,
+        unconfigured: true,
+      };
+    }
+    const sessionHashBytes = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`${data.guestSessionId}:${process.env["RATE_LIMIT_SALT"] || "hm"}`),
+    );
+    const sessionHash = Array.from(new Uint8Array(sessionHashBytes), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const { builtInContent, contentQuery } = await import("./content");
     let services = builtInContent.services;
@@ -90,9 +110,37 @@ export const askAssistant = createServerFn({ method: "POST" })
     } catch {
       /* use built-in */
     }
-    const { geminiJson } = await import("./ai.server");
+    const focusedService = services.find((service) => service.slug === data.serviceSlug);
+    const { geminiJson, isGeminiConfigured } = await import("./ai.server");
+    if (!isGeminiConfigured()) {
+      return {
+        reply: "The AI assistant is not configured yet. Please contact Haider by phone or email.",
+        imageQuery: "",
+        services: [],
+        limitReached: false,
+        unconfigured: true,
+      };
+    }
+    const { data: usage, error: usageError } = await admin.rpc("consume_guest_chat_message", {
+      p_session_hash: sessionHash,
+    });
+    if (usageError) {
+      console.error("Could not check the guest AI message allowance:", usageError);
+      throw new Error("The assistant could not check your free message allowance.");
+    }
+    const allowance = Array.isArray(usage) ? usage[0] : usage;
+    if (!allowance?.allowed) {
+      return {
+        reply: "You've used your 5 free guest messages. Sign in or create an account to continue.",
+        imageQuery: "",
+        services: [],
+        limitReached: true,
+        unconfigured: false,
+      };
+    }
     const out = await geminiJson(
       `You are the assistant on Haider Mohsin's website (web development, security, AI, Python lessons; Lahore).
+${focusedService ? `The visitor opened the assistant from this service: ${focusedService.name} (${focusedService.slug}). Prioritize answering about it, using only the catalog facts below.` : ""}
 Help the visitor pick services from this list only:
 ${services.map((s) => `${s.slug}: ${s.name} - ${s.tagline} (${fromPrice(s)})`).join("\n")}
 Quote only the prices listed above. Never invent deadlines or past clients. Stay on topic. Be brief and use the visitor's language.
@@ -109,6 +157,8 @@ Return JSON {"reply": string, "services": [slugs, max 3], "image_query": string}
     return {
       reply: parsed.reply,
       imageQuery: parsed.image_query.slice(0, 60),
+      limitReached: false,
+      unconfigured: false,
       services: services
         .filter((s) => parsed.services.includes(s.slug))
         .slice(0, 3)
