@@ -27,9 +27,14 @@ function NotFoundComponent() {
         className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border"
       />
       <div className="relative max-w-2xl text-center">
-        <div className="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full border border-primary/50 bg-primary/5">
-          <span className="font-mono text-3xl font-bold text-primary">404</span>
-        </div>
+        <img
+          src="/graphics/states/not-found-404.svg"
+          alt=""
+          aria-hidden="true"
+          className="mx-auto mb-6 h-40 w-56 object-contain"
+          width="224"
+          height="160"
+        />
         <p className="font-mono text-xs uppercase tracking-[0.18em] text-primary">
           Route not found
         </p>
@@ -74,6 +79,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <img
+          src="/graphics/states/error.svg"
+          alt=""
+          aria-hidden="true"
+          className="mx-auto mb-5 h-32 w-48 object-contain"
+          width="192"
+          height="128"
+        />
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
@@ -119,11 +132,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "referrer", content: "strict-origin-when-cross-origin" },
       { property: "og:site_name", content: "Haider Mohsin" },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://haidermohsin.com/graphics/brand/og-image.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://haidermohsin.com/graphics/brand/og-image.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/graphics/brand/favicon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/graphics/brand/favicon-180.png", sizes: "180x180" },
       {
         rel: "preload",
         href: "/fonts/big-shoulders-display.woff2",

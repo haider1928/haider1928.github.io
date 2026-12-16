@@ -1,9 +1,6 @@
 import { ImageUp, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
-import { ART } from "@/components/site/service-art/art";
 import type { Category, ServicePackage } from "@/lib/types";
 import { getSupabase } from "@/lib/supabase";
 import { validateSvg } from "@/lib/svg";
@@ -40,9 +37,25 @@ const textArea =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const currencies = ["USD", "CAD", "EUR"] as const;
 const bucket = "service-artwork";
-const artworkStyles = `
-.service-art-svg{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-`;
+const builtInArtSlugs = new Set([
+  "agentic-ai-development",
+  "ai-chat-assistant",
+  "automation",
+  "booking-website",
+  "business-website",
+  "coffee-shop-website",
+  "ecommerce-store",
+  "landing-page",
+  "pentesting",
+  "portfolio-website",
+  "python-development",
+  "python-teaching",
+  "recon",
+  "restaurant-website",
+  "salon-website",
+  "security-scan",
+  "web-development",
+]);
 
 const emptyService = (category_slug: string): ServiceDraft => ({
   slug: "",
@@ -303,7 +316,9 @@ export function ServiceCatalogManager() {
   };
 
   const uploadBuiltInArtwork = async () => {
-    const candidates = services.filter((service) => !service.thumbnail_url && ART[service.slug]);
+    const candidates = services.filter(
+      (service) => !service.thumbnail_url && builtInArtSlugs.has(service.slug),
+    );
     if (!candidates.length) {
       toast.info("Every service already has an assigned thumbnail.");
       return;
@@ -316,28 +331,10 @@ export function ServiceCatalogManager() {
       return;
     setSeedingArt(true);
     for (const service of candidates) {
-      const draw = ART[service.slug];
-      if (!draw) continue;
       try {
-        const svg = renderToStaticMarkup(
-          createElement(
-            "svg",
-            {
-              xmlns: "http://www.w3.org/2000/svg",
-              viewBox: "0 0 320 200",
-              preserveAspectRatio: "xMidYMid meet",
-              className: "service-art-svg",
-              style: {
-                "--art-accent": "#b6c957",
-                "--art-surface": "#151a1e",
-                "--art-panel": "#1c2329",
-                "--art-line": "#414d54",
-              },
-            },
-            createElement("style", null, artworkStyles),
-            createElement(draw),
-          ),
-        );
+        const response = await fetch(`/graphics/services/${service.slug}.svg`);
+        if (!response.ok) throw new Error("The built-in SVG could not be loaded.");
+        const svg = await response.text();
         validateSvg(svg);
         const file = new File([svg], `${service.slug}.svg`, { type: "image/svg+xml" });
         const path = `${service.slug}-${crypto.randomUUID()}.svg`;
@@ -655,7 +652,9 @@ export function ServiceCatalogManager() {
         </div>
 
         <div className="mt-5 grid gap-3">
-          {services.some((service) => !service.thumbnail_url && ART[service.slug]) && (
+          {services.some(
+            (service) => !service.thumbnail_url && builtInArtSlugs.has(service.slug),
+          ) && (
             <button
               type="button"
               disabled={seedingArt || uploading}

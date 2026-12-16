@@ -34,8 +34,13 @@ export function SiteHeader() {
           className="flex items-center gap-2 text-base font-bold tracking-tight"
           aria-label="Haider Mohsin, home"
         >
-          <BrandMark className="h-7 w-7 text-primary" />
-          <span className="hidden sm:inline">Haider Mohsin</span>
+          <img
+            src="/graphics/brand/logo-horizontal.svg"
+            alt="Haider Mohsin"
+            className="h-8 w-auto"
+            width="176"
+            height="32"
+          />
         </Link>
         <nav className="ml-6 hidden items-center gap-1 lg:flex" aria-label="Main">
           {nav.map((n) => (

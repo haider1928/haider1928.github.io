@@ -5,7 +5,6 @@ import { contentQuery } from "@/lib/content";
 import { Showcase } from "@/components/portal/Showcase";
 import { useVisitor } from "@/lib/visitor";
 import { useRef } from "react";
-import { HeroScene } from "@/components/site/hero/HeroScene";
 import { ProjectArt } from "@/components/site/ProjectArt";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
@@ -106,7 +105,14 @@ function Home() {
             </div>
           </div>
           <div className="mx-auto w-full max-w-md md:max-w-none">
-            <HeroScene />
+            <img
+              src="/graphics/home/hero-illustration.svg"
+              alt="Connected shop, web, security, Python, and AI services"
+              className="h-auto w-full"
+              width="600"
+              height="440"
+              fetchPriority="high"
+            />
           </div>
         </div>
       </section>
@@ -219,7 +225,11 @@ function Home() {
       </Section>
 
       <section className="mx-auto mt-20 max-w-6xl px-4">
-        <div data-cta className="rounded-lg bg-foreground p-8 text-background md:p-14">
+        <div
+          data-cta
+          className="rounded-lg bg-foreground bg-cover bg-center p-8 text-background md:p-14"
+          style={{ backgroundImage: "url('/graphics/home/cta-band-background.svg')" }}
+        >
           <h2 className="text-5xl font-extrabold md:text-7xl">Have something in mind?</h2>
           <p className="mt-3 max-w-lg opacity-80">
             Tell me what you need. Even a rough idea is enough to start.

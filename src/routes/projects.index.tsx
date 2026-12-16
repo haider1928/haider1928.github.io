@@ -68,7 +68,7 @@ function Projects() {
         <p className="mt-1 text-sm text-muted-foreground">
           Public repositories from github.com/{data.settings.github_user}
         </p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {gh.isLoading &&
             Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="surface h-32 animate-pulse" />

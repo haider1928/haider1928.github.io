@@ -5,6 +5,7 @@ import { BuyButton } from "./BuyDialog";
 import { ServiceArt } from "./service-art";
 import { fromPrice } from "@/lib/price";
 import { accentFor } from "@/lib/palette";
+import { projectArtworkPath } from "./ProjectArt";
 
 export const statusLabel: Record<string, string> = {
   live: "Live",
@@ -149,6 +150,15 @@ export function ProjectCard({
       params={{ slug: project.slug }}
       className={`surface lift group flex flex-col p-6 ${highlight ? "shadow-glow" : ""}`}
     >
+      <div className="aspect-[5/3] overflow-hidden">
+        <img
+          src={projectArtworkPath(project.slug)}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      </div>
       <div className="flex items-center gap-2">
         <span
           className={`h-2 w-2 rounded-full ${project.status === "live" ? "bg-success" : "bg-warning"}`}

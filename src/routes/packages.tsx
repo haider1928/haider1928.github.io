@@ -74,9 +74,13 @@ function PackagesPage() {
               });
               return (
                 <article key={item.slug} className="surface flex flex-col p-5 md:p-6">
-                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-primary">
-                    Package {String(item.sort_order).padStart(2, "0")}
-                  </p>
+                  <img
+                    src={`/graphics/badges/tiers/${item.slug === "website-starter" ? "starter" : item.slug === "growth-stack" ? "growth" : "scale"}.svg`}
+                    alt=""
+                    aria-hidden="true"
+                    className="mb-4 h-20 w-20 object-contain"
+                    loading="lazy"
+                  />
                   <h2 className="mt-3 font-display text-3xl font-extrabold">{item.name}</h2>
                   <p className="mt-2 min-h-12 text-sm text-muted-foreground">{item.tagline}</p>
 

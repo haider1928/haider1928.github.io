@@ -238,11 +238,7 @@ h1 {
 .hero-grid {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(
-    color-mix(in oklch, var(--foreground) 16%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 30px 30px;
+  background-image: url("/graphics/patterns/dot-grid.svg");
   mask-image: radial-gradient(75% 90% at 50% 0%, #000 20%, transparent 75%);
   pointer-events: none;
 }

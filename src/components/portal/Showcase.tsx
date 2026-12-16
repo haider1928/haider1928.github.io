@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import type { ShowcaseItem } from "@/lib/portal";
+import { projectArtworkPath } from "@/components/site/ProjectArt";
 
 /** Client projects the admin marked public. Renders nothing until there are some. */
 export function Showcase() {
@@ -33,18 +34,13 @@ function Group({ title, items }: { title: string; items: ShowcaseItem[] }) {
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((p) => (
           <li key={p.id}>
-            {p.thumbnail_url ? (
-              <img
-                src={p.thumbnail_url}
-                alt=""
-                loading="lazy"
-                className="aspect-video w-full rounded-lg border object-cover"
-              />
-            ) : (
-              <div className="grid aspect-video place-items-center rounded-lg bg-secondary font-display text-3xl font-bold">
-                {p.title.slice(0, 1)}
-              </div>
-            )}
+            <img
+              src={projectArtworkPath(p.title)}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              className="aspect-video w-full rounded-lg border object-cover"
+            />
             <h3 className="mt-3 text-lg font-bold">{p.title}</h3>
             <p className="text-sm text-muted-foreground">{p.summary}</p>
             {p.status !== "completed" && (

@@ -1,0 +1,21 @@
+:root{
+  --bg: #1c1f29;
+  --panel: #11141b;
+  --ink: #0a0c10;
+  --line: #3a3f4d;
+  --text: #f4f1ea;
+  --muted: #8a90a0;
+  --dim: #5b6170;
+  --amber: #fdb440;
+  --coral: #ff6f61;
+  --cyan: #4cc9f0;
+  --purple: #a78bfa;
+  --lime: #c6f23a;
+  --sage: #8fa67c;
+  --salmon: #d98080;
+  --blue: #8bb0cc;
+  --cream: #e8d9b8;
+  --brown: #9a5b36;
+  --font-mono: ui-monospace, 'JetBrains Mono', Menlo, monospace;
+  --font-display: 'Bebas Neue', 'Anton', 'Arial Narrow', Impact, sans-serif;
+}

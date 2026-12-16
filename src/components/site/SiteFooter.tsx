@@ -10,9 +10,13 @@ export function SiteFooter() {
     <footer className="mt-24 border-t border-border">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-4">
         <div className="md:col-span-2">
-          <p className="font-mono text-sm font-semibold">
-            haidermohsin<span className="text-primary">.com</span>
-          </p>
+          <img
+            src="/graphics/brand/logo-horizontal.svg"
+            alt="Haider Mohsin"
+            className="h-8 w-auto"
+            width="176"
+            height="32"
+          />
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">{s.hero_eyebrow}</p>
           <div className="mt-5 flex gap-2">
             {data.socials.map((l) => (

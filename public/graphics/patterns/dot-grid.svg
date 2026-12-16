@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img"><title>Dot grid background</title><defs><pattern id="d" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="16" cy="16" r="1.8" fill="#2f3340"/></pattern></defs><rect width="100%" height="100%" fill="#0a0c10"/><rect width="100%" height="100%" fill="url(#d)"/></svg>

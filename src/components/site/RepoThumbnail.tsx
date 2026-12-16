@@ -142,7 +142,9 @@ function Symbol({ name, x, y }: { name: SymbolName; x: number; y: number }) {
     database: (
       <>
         <ellipse cx={x} cy={y - 9} rx="12" ry="5" />
-        <path d={`M${x - 12} ${y - 9}v18c0 3 5 5 12 5s12-2 12-5V${y - 9}M${x - 12} ${y}c0 3 5 5 12 5s12-2 12-5`} />
+        <path
+          d={`M${x - 12} ${y - 9}v18c0 3 5 5 12 5s12-2 12-5V${y - 9}M${x - 12} ${y}c0 3 5 5 12 5s12-2 12-5`}
+        />
       </>
     ),
     shield: (
@@ -159,7 +161,9 @@ function Symbol({ name, x, y }: { name: SymbolName; x: number; y: number }) {
     ),
     report: (
       <>
-        <path d={`M${x - 10} ${y - 14}h14l7 7v24h-21zM${x + 4} ${y - 14}v8h7M${x - 5} ${y}h12m-12 6h12`} />
+        <path
+          d={`M${x - 10} ${y - 14}h14l7 7v24h-21zM${x + 4} ${y - 14}v8h7M${x - 5} ${y}h12m-12 6h12`}
+        />
       </>
     ),
     headline: (
@@ -214,7 +218,9 @@ function Symbol({ name, x, y }: { name: SymbolName; x: number; y: number }) {
     ),
     audio: (
       <>
-        <path d={`M${x - 12} ${y}v-2a12 12 0 0 1 24 0v2m-24 0h5v10h-5zm19 0h5v10h-5zm-14 10q2 5 10 5`} />
+        <path
+          d={`M${x - 12} ${y}v-2a12 12 0 0 1 24 0v2m-24 0h5v10h-5zm19 0h5v10h-5zm-14 10q2 5 10 5`}
+        />
         <path d={`M${x - 3} ${y - 4}v8m6-12v16`} className="repo-art-accent-stroke" />
       </>
     ),
@@ -232,7 +238,9 @@ function Symbol({ name, x, y }: { name: SymbolName; x: number; y: number }) {
     ),
     plan: (
       <>
-        <path d={`M${x - 12} ${y - 12}h24v26h-24zM${x - 6} ${y - 5}l2 2 4-5m3 3h5m-14 7 2 2 4-5m3 3h5`} />
+        <path
+          d={`M${x - 12} ${y - 12}h24v26h-24zM${x - 6} ${y - 5}l2 2 4-5m3 3h5m-14 7 2 2 4-5m3 3h5`}
+        />
       </>
     ),
     lesson: (
@@ -297,70 +305,91 @@ export function RepoThumbnailSvg({ name }: { name: string }) {
     [xs[1] + 98, xs[2] - 8],
   ] as const;
   return (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="400"
-        height="300"
-        viewBox="0 0 400 300"
-        aria-hidden="true"
-        focusable="false"
-        className="h-full w-full"
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="400"
+      height="300"
+      viewBox="0 0 400 300"
+      aria-hidden="true"
+      focusable="false"
+      className="h-full w-full"
+    >
+      <style>{`.repo-art-symbol{color:#f1f3f8}.repo-art-symbol .repo-art-accent-fill{fill:#c0f447;stroke:#c0f447}.repo-art-symbol .repo-art-accent-stroke{stroke:#c0f447}.repo-art-symbol .repo-art-card{fill:#12151b;stroke:#c0f447}`}</style>
+      <rect x="14" y="14" width="372" height="272" rx="8" fill="#090b10" stroke="#3a424c" />
+      <text
+        x="30"
+        y="39"
+        fill="#c0f447"
+        fontSize="8"
+        fontFamily="Instrument Sans, sans-serif"
+        letterSpacing="1.2"
       >
-        <style>{`.repo-art-symbol{color:#f1f3f8}.repo-art-symbol .repo-art-accent-fill{fill:#c0f447;stroke:#c0f447}.repo-art-symbol .repo-art-accent-stroke{stroke:#c0f447}.repo-art-symbol .repo-art-card{fill:#12151b;stroke:#c0f447}`}</style>
-        <rect x="14" y="14" width="372" height="272" rx="8" fill="#090b10" stroke="#3a424c" />
-        <text x="30" y="39" fill="#c0f447" fontSize="8" fontFamily="Instrument Sans, sans-serif" letterSpacing="1.2">
-          {data.label}
-        </text>
-        <text x="30" y="64" fill="#f1f3f8" fontSize="15" fontWeight="600" fontFamily="Instrument Sans, sans-serif">
-          {name}
-        </text>
-        <text x="30" y="82" fill="#aeb5c2" fontSize="9" fontFamily="Instrument Sans, sans-serif">
-          {data.subtitle}
-        </text>
-        <path d="M30 95H370" stroke="#3a424c" />
-        {connectors.map(([start, end], i) => {
-          return (
-            <g key={i}>
-              <path d={`M${start} 174H${end}`} stroke="#aeb5c2" strokeWidth="1.4" />
-              <path d={`M${end - 4} 170l5 4-5 4`} fill="none" stroke="#aeb5c2" strokeWidth="1.4" />
-            </g>
-          );
-        })}
-        {data.nodes.map((node, i) => {
-          const x = xs[i];
-          if (x === undefined) return null;
-          return (
-            <g key={node.label}>
-              <rect
-                x={x}
-                y="123"
-                width="88"
-                height="102"
-                rx="6"
-                fill="#12151b"
-                stroke={i === 1 ? "#c0f447" : "#3a424c"}
-                strokeWidth={i === 1 ? "1.5" : "1"}
-              />
-              <circle cx={x + 44} cy="160" r="22" fill="#090b10" stroke="#3a424c" />
-              <Symbol name={node.symbol} x={x + 44} y={160} />
-              <text
-                x={x + 44}
-                y="203"
-                textAnchor="middle"
-                fill="#f1f3f8"
-                fontSize="9"
-                fontFamily="Instrument Sans, sans-serif"
-              >
-                {node.label}
-              </text>
-              {i === 1 && <circle cx={x + 78} cy="131" r="3" fill="#c0f447" />}
-            </g>
-          );
-        })}
-        <text x="30" y="264" fill="#8993a2" fontSize="7" fontFamily="Instrument Sans, sans-serif" letterSpacing="1">
-          PUBLIC PROJECT OVERVIEW
-        </text>
-      </svg>
+        {data.label}
+      </text>
+      <text
+        x="30"
+        y="64"
+        fill="#f1f3f8"
+        fontSize="15"
+        fontWeight="600"
+        fontFamily="Instrument Sans, sans-serif"
+      >
+        {name}
+      </text>
+      <text x="30" y="82" fill="#aeb5c2" fontSize="9" fontFamily="Instrument Sans, sans-serif">
+        {data.subtitle}
+      </text>
+      <path d="M30 95H370" stroke="#3a424c" />
+      {connectors.map(([start, end], i) => {
+        return (
+          <g key={i}>
+            <path d={`M${start} 174H${end}`} stroke="#aeb5c2" strokeWidth="1.4" />
+            <path d={`M${end - 4} 170l5 4-5 4`} fill="none" stroke="#aeb5c2" strokeWidth="1.4" />
+          </g>
+        );
+      })}
+      {data.nodes.map((node, i) => {
+        const x = xs[i];
+        if (x === undefined) return null;
+        return (
+          <g key={node.label}>
+            <rect
+              x={x}
+              y="123"
+              width="88"
+              height="102"
+              rx="6"
+              fill="#12151b"
+              stroke={i === 1 ? "#c0f447" : "#3a424c"}
+              strokeWidth={i === 1 ? "1.5" : "1"}
+            />
+            <circle cx={x + 44} cy="160" r="22" fill="#090b10" stroke="#3a424c" />
+            <Symbol name={node.symbol} x={x + 44} y={160} />
+            <text
+              x={x + 44}
+              y="203"
+              textAnchor="middle"
+              fill="#f1f3f8"
+              fontSize="9"
+              fontFamily="Instrument Sans, sans-serif"
+            >
+              {node.label}
+            </text>
+            {i === 1 && <circle cx={x + 78} cy="131" r="3" fill="#c0f447" />}
+          </g>
+        );
+      })}
+      <text
+        x="30"
+        y="264"
+        fill="#8993a2"
+        fontSize="7"
+        fontFamily="Instrument Sans, sans-serif"
+        letterSpacing="1"
+      >
+        PUBLIC PROJECT OVERVIEW
+      </text>
+    </svg>
   );
 }
 
@@ -372,14 +401,44 @@ export function RepoThumbnail({
   artworkUrl?: string | undefined;
 }) {
   const data = diagrams[name];
+  const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const art = key.includes("ai-bug-hunter")
+    ? "ai-bug-hunter.svg"
+    : key.includes("portfolio") || key.includes("haider1928-github-io")
+      ? "portfolio-site.svg"
+      : key.includes("python")
+        ? "python-tool.svg"
+        : key.includes("esp32") || key.includes("voip")
+          ? "iot-esp32.svg"
+          : key.includes("security") || key.includes("pentest")
+            ? "security-tool.svg"
+            : key.includes("automation")
+              ? "automation-bot.svg"
+              : key.includes("agent") || key.includes("ozmed")
+                ? "ai-agent.svg"
+                : key.includes("web")
+                  ? "web-app.svg"
+                  : null;
+  if (art)
+    return (
+      <div className="aspect-video overflow-hidden rounded-t-lg bg-[#090b10]">
+        <img
+          src={`/graphics/projects/${art}`}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="h-full w-full object-contain"
+        />
+      </div>
+    );
   if (artworkUrl)
     return (
-      <div className="aspect-[4/3] overflow-hidden rounded-t-lg bg-[#090b10]">
-        <img src={artworkUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+      <div className="aspect-video overflow-hidden rounded-t-lg bg-[#090b10]">
+        <img src={artworkUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
       </div>
     );
   return data ? (
-    <div className="aspect-[4/3] overflow-hidden rounded-t-lg bg-[#090b10]">
+    <div className="aspect-video overflow-hidden rounded-t-lg bg-[#090b10]">
       <RepoThumbnailSvg name={name} />
     </div>
   ) : null;
