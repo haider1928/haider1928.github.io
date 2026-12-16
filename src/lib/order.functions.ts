@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { verifyTurnstile } from "./turnstile.server";
 
 const orderSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -51,36 +52,20 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       };
     }
 
-    const turnstileSecret = process.env["TURNSTILE_SECRET_KEY"];
-    if (turnstileSecret) {
-      if (!data.turnstileToken) {
-        return {
-          ok: false,
-          reason: "invalid_captcha",
-          message: "Please complete the security check.",
-        };
-      }
-      const req = getRequest();
-      const ip =
-        req.headers.get("cf-connecting-ip") ||
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-      const verify = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          secret: turnstileSecret,
-          response: data.turnstileToken,
-          ...(ip ? { remoteip: ip } : {}),
-        }),
-      });
-      const captcha = (await verify.json()) as { success?: boolean };
-      if (!captcha.success) {
-        return {
-          ok: false,
-          reason: "invalid_captcha",
-          message: "The security check failed. Please try again.",
-        };
-      }
+    const req = getRequest();
+    const ip =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const turnstile = await verifyTurnstile(data.turnstileToken, ip);
+    if (!turnstile.ok) {
+      return {
+        ok: false,
+        reason: turnstile.reason,
+        message:
+          turnstile.reason === "not_configured"
+            ? "Secure checkout isn't configured yet. Please contact us."
+            : "The security check failed. Please try again.",
+      };
     }
 
     const { createClient } = await import("@supabase/supabase-js");
@@ -111,12 +96,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       quotedAmountUsd = Number(selectedPackage.final_price_usd);
     }
 
-    const req = getRequest();
-    const ip =
-      req.headers.get("cf-connecting-ip") ||
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown";
-    const ipHash = await sha256(`${ip}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
+    const ipHash = await sha256(`${ip || "unknown"}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
 
     const { data: row, error } = await admin
       .from("orders")
@@ -151,7 +131,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       const link = await admin.auth.admin.generateLink({
         type: "magiclink",
         email: data.email,
-        options: { redirectTo: `${origin}/account` },
+        options: { redirectTo: `${origin}/app` },
       });
       const claimUrl = link.data?.properties?.action_link;
       await fetch("https://api.resend.com/emails", {

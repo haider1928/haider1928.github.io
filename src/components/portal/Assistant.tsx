@@ -35,7 +35,15 @@ async function findPhotos(q: string): Promise<Photo[]> {
   }
 }
 
-export function AssistantChat({ serviceSlug }: { serviceSlug?: string }) {
+export function AssistantChat({
+  serviceSlug,
+  authenticatedAccessToken,
+  embedded = false,
+}: {
+  serviceSlug?: string;
+  authenticatedAccessToken?: string;
+  embedded?: boolean;
+}) {
   const { data } = useSuspenseQuery(contentQuery);
   const service = data.services.find((item) => item.slug === serviceSlug);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -76,6 +84,7 @@ export function AssistantChat({ serviceSlug }: { serviceSlug?: string }) {
         data: {
           serviceSlug: service?.slug,
           guestSessionId,
+          ...(authenticatedAccessToken ? { accessToken: authenticatedAccessToken } : {}),
           messages: next
             .filter((m) => !m.failed)
             .slice(-9)
@@ -105,14 +114,18 @@ export function AssistantChat({ serviceSlug }: { serviceSlug?: string }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col px-4 pb-6 pt-12">
+    <div
+      className={`mx-auto flex max-w-3xl flex-col px-4 pb-6 ${
+        embedded ? "min-h-[30rem] pt-4" : "min-h-[calc(100vh-4rem)] pt-12"
+      }`}
+    >
       <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-        Tell me what you're building.
+        {embedded ? "Ask about services." : "Tell me what you're building."}
       </h1>
       <p className="mt-3 max-w-xl text-muted-foreground">
-        Describe your business or idea and I'll point you to the right services, with a few
-        reference photos for the look. I'm an AI, so confirm details with Haider. Messages are
-        processed by Google's AI, so don't share anything private.
+        {embedded
+          ? "Get help choosing a service or package. Confirm scope and pricing with Haider before you make a decision."
+          : "Describe your business or idea and I'll point you to the right services, with a few reference photos for the look. I'm an AI, so confirm details with Haider. Messages are processed by Google's AI, so don't share anything private."}
       </p>
       {service && (
         <p className="mt-4 w-fit rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
@@ -151,7 +164,7 @@ export function AssistantChat({ serviceSlug }: { serviceSlug?: string }) {
                 </Link>
               )}
               {m.limitReached && (
-                <Link to="/account" className="mt-2 inline-block text-primary underline">
+                <Link to="/app" className="mt-2 inline-block text-primary underline">
                   Sign in or create an account to continue
                 </Link>
               )}

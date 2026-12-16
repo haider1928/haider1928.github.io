@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as OffersRouteImport } from './routes/offers'
@@ -51,6 +52,11 @@ const AchievementsRoute = AchievementsRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssistantRoute = AssistantRouteImport.update({
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRoute
+  '/app': typeof AppRoute
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRoute
+  '/app': typeof AppRoute
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/achievements': typeof AchievementsRoute
   '/admin': typeof AdminRoute
+  '/app': typeof AppRoute
   '/assistant': typeof AssistantRoute
   '/contact': typeof ContactRoute
   '/offers': typeof OffersRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/achievements'
     | '/admin'
+    | '/app'
     | '/assistant'
     | '/contact'
     | '/offers'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/achievements'
     | '/admin'
+    | '/app'
     | '/assistant'
     | '/contact'
     | '/offers'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/achievements'
     | '/admin'
+    | '/app'
     | '/assistant'
     | '/contact'
     | '/offers'
@@ -249,6 +261,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AchievementsRoute: typeof AchievementsRoute
   AdminRoute: typeof AdminRoute
+  AppRoute: typeof AppRoute
   AssistantRoute: typeof AssistantRoute
   ContactRoute: typeof ContactRoute
   OffersRoute: typeof OffersRoute
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assistant': {
@@ -401,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AchievementsRoute: AchievementsRoute,
   AdminRoute: AdminRoute,
+  AppRoute: AppRoute,
   AssistantRoute: AssistantRoute,
   ContactRoute: ContactRoute,
   OffersRoute: OffersRoute,

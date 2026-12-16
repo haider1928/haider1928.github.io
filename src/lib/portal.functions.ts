@@ -15,6 +15,101 @@ export const createClientAccount = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const orderRequestInput = z
+  .object({
+    accessToken: z.string().min(1),
+    orderId: z.uuid(),
+    requestType: z.enum(["change_package", "cancel"]),
+    requestedPackageSlug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(80)
+      .optional(),
+    message: z.string().trim().max(1000).default(""),
+  })
+  .superRefine((request, context) => {
+    if (request.requestType === "change_package" && !request.requestedPackageSlug) {
+      context.addIssue({
+        code: "custom",
+        message: "Choose an available package.",
+        path: ["requestedPackageSlug"],
+      });
+    }
+    if (request.requestType === "cancel" && request.requestedPackageSlug) {
+      context.addIssue({
+        code: "custom",
+        message: "A cancellation request cannot include a package.",
+        path: ["requestedPackageSlug"],
+      });
+    }
+  });
+
+export const submitClientOrderRequest = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => orderRequestInput.parse(input))
+  .handler(async ({ data }) => {
+    const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey) throw new Error("The client portal isn't connected on the server.");
+
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await admin.auth.getUser(data.accessToken);
+    const user = authData.user;
+    if (authError || !user?.email_confirmed_at)
+      throw new Error("Your session expired. Sign in again.");
+
+    const { data: order, error: orderError } = await admin
+      .from("orders")
+      .select("id,user_id,package_id,status")
+      .eq("id", data.orderId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (orderError) throw new Error("The order couldn't be verified.");
+    if (!order) throw new Error("This order isn't available in your account.");
+    if (["cancelled", "delivered"].includes(order.status)) {
+      throw new Error("This order is closed and can no longer be changed.");
+    }
+
+    if (data.requestType === "change_package") {
+      const { data: selectedPackage, error: packageError } = await admin
+        .from("packages")
+        .select("id")
+        .eq("slug", data.requestedPackageSlug!)
+        .eq("active", true)
+        .maybeSingle();
+      if (packageError) throw new Error("The package couldn't be checked.");
+      if (!selectedPackage) throw new Error("That package is no longer available.");
+      if (selectedPackage.id === order.package_id) {
+        throw new Error("This order already uses that package.");
+      }
+    }
+
+    const { data: pending, error: pendingError } = await admin
+      .from("client_order_requests")
+      .select("id")
+      .eq("order_id", order.id)
+      .eq("user_id", user.id)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (pendingError) throw new Error("The existing request couldn't be checked.");
+    if (pending) throw new Error("This order already has a request waiting for review.");
+
+    const { error: insertError } = await admin.from("client_order_requests").insert({
+      order_id: order.id,
+      user_id: user.id,
+      request_type: data.requestType,
+      requested_package_slug: data.requestedPackageSlug ?? null,
+      message: data.message,
+    });
+    if (insertError?.code === "23505") {
+      throw new Error("This order already has a request waiting for review.");
+    }
+    if (insertError) throw new Error("The request couldn't be saved. Please try again.");
+    return { ok: true };
+  });
+
 const timelineSchema = z.object({
   stages: z
     .array(
@@ -66,6 +161,7 @@ export const askAssistant = createServerFn({ method: "POST" })
     z
       .object({
         guestSessionId: z.string().uuid(),
+        accessToken: z.string().min(1).optional(),
         messages: z
           .array(z.object({ role: z.enum(["user", "model"]), text: z.string().max(800) }))
           .min(1)
@@ -90,17 +186,45 @@ export const askAssistant = createServerFn({ method: "POST" })
         unconfigured: true,
       };
     }
-    const sessionHashBytes = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(`${data.guestSessionId}:${process.env["RATE_LIMIT_SALT"] || "hm"}`),
-    );
-    const sessionHash = Array.from(new Uint8Array(sessionHashBytes), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
     const { createClient } = await import("@supabase/supabase-js");
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    if (data.accessToken) {
+      const { data: authData, error } = await admin.auth.getUser(data.accessToken);
+      if (error || !authData.user?.email_confirmed_at) {
+        throw new Error("Your session expired. Sign in again to continue chatting.");
+      }
+    } else {
+      const sessionHashBytes = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(
+          `${data.guestSessionId}:${process.env["RATE_LIMIT_SALT"] || "hm"}`,
+        ),
+      );
+      const sessionHash = Array.from(new Uint8Array(sessionHashBytes), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const { data: usage, error: usageError } = await admin.rpc("consume_guest_chat_message", {
+        p_session_hash: sessionHash,
+      });
+      if (usageError) {
+        console.error("Could not check the guest AI message allowance:", usageError);
+        throw new Error("The assistant could not check your free message allowance.");
+      }
+      const allowance = Array.isArray(usage) ? usage[0] : usage;
+      if (!allowance?.allowed) {
+        return {
+          reply:
+            "You've used your 5 free guest messages. Sign in or create an account to continue.",
+          imageQuery: "",
+          services: [],
+          limitReached: true,
+          unconfigured: false,
+        };
+      }
+    }
 
     const { builtInContent, contentQuery } = await import("./content");
     let services = builtInContent.services;
@@ -119,23 +243,6 @@ export const askAssistant = createServerFn({ method: "POST" })
         services: [],
         limitReached: false,
         unconfigured: true,
-      };
-    }
-    const { data: usage, error: usageError } = await admin.rpc("consume_guest_chat_message", {
-      p_session_hash: sessionHash,
-    });
-    if (usageError) {
-      console.error("Could not check the guest AI message allowance:", usageError);
-      throw new Error("The assistant could not check your free message allowance.");
-    }
-    const allowance = Array.isArray(usage) ? usage[0] : usage;
-    if (!allowance?.allowed) {
-      return {
-        reply: "You've used your 5 free guest messages. Sign in or create an account to continue.",
-        imageQuery: "",
-        services: [],
-        limitReached: true,
-        unconfigured: false,
       };
     }
     const out = await geminiJson(
