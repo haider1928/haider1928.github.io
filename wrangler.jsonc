@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "haider1928-github-io",
+  "keep_vars": true,
   // The build (nitro, via @lovable.dev/vite-tanstack-config) merges this file into
   // .output/server/wrangler.json, replaces `main` with the bundled worker and adds
   // the static assets binding. `wrangler deploy` picks that up automatically via
