@@ -8,5 +8,11 @@
   "main": "@tanstack/react-start/server-entry",
   "compatibility_date": "2026-10-19",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "vars": {
+    "SUPABASE_URL": "https://niddkmbgbhqjfpwrhviu.supabase.co",
+    "SITE_URL": "https://haidermohsin.com",
+    "NOTIFY_EMAIL_FROM": "Website <notifications@haidermohsin.com>",
+    "NOTIFY_EMAIL_TO": "hello@haidermohsin.com"
+  }
 }
