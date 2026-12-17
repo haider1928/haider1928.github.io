@@ -23,6 +23,99 @@ export type CreateOrderResult =
   | { ok: true; id: string }
   | { ok: false; reason: "not_configured" | "invalid_captcha" | "error"; message: string };
 
+const authenticatedOrderSchema = z.object({
+  accessToken: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(200),
+  serviceName: z.string().trim().min(1).max(120),
+  packageSlug: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(80)
+    .optional(),
+  brief: z.string().trim().min(10).max(2000),
+  links: z.string().trim().max(1000).optional().default(""),
+});
+
+export const createAuthenticatedOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => authenticatedOrderSchema.parse(input))
+  .handler(async ({ data }): Promise<CreateOrderResult> => {
+    const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!url || !serviceKey) {
+      return { ok: false, reason: "error", message: "Order storage isn't connected yet." };
+    }
+
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await admin.auth.getUser(data.accessToken);
+    const user = authData.user;
+    if (authError || !user?.email_confirmed_at) {
+      return { ok: false, reason: "error", message: "Sign in again to continue." };
+    }
+
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const { count, error: countError } = await admin
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", since);
+    if (countError) {
+      return { ok: false, reason: "error", message: "The order limit couldn't be checked." };
+    }
+    if ((count ?? 0) >= 3) {
+      return {
+        ok: false,
+        reason: "error",
+        message: "You've submitted a few orders recently. Please wait a few minutes.",
+      };
+    }
+
+    let orderServiceName = data.serviceName;
+    let packageId: string | null = null;
+    let quotedAmountUsd: number | null = null;
+    if (data.packageSlug) {
+      const { data: selectedPackage, error: packageError } = await admin
+        .from("packages")
+        .select("id,name,final_price_usd")
+        .eq("slug", data.packageSlug)
+        .eq("active", true)
+        .maybeSingle();
+      if (packageError || !selectedPackage) {
+        return { ok: false, reason: "error", message: "That package is no longer available." };
+      }
+      orderServiceName = selectedPackage.name;
+      packageId = selectedPackage.id;
+      quotedAmountUsd = Number(selectedPackage.final_price_usd);
+    }
+
+    const { data: row, error } = await admin
+      .from("orders")
+      .insert({
+        contact_email: data.email,
+        contact_name: data.name,
+        email: data.email,
+        user_id: user.id,
+        package_id: packageId,
+        quoted_amount_usd: quotedAmountUsd,
+        service_name: orderServiceName,
+        brief_summary: data.brief,
+        brief_detail: { links: data.links, created_via: "authenticated_portal" },
+        note: data.brief,
+        status: "review",
+        email_verified: true,
+      })
+      .select("id")
+      .single();
+    if (error || !row) {
+      console.error("Authenticated order insert failed", error);
+      return { ok: false, reason: "error", message: "Something went wrong saving your order." };
+    }
+    return { ok: true, id: row.id };
+  });
+
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");

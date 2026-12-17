@@ -2,8 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ClientPortal } from "./portal";
 
 export const Route = createFileRoute("/app")({
-  validateSearch: (s: Record<string, unknown>): { buy?: string } =>
-    typeof s["buy"] === "string" ? { buy: s["buy"].slice(0, 120) } : {},
+  validateSearch: (s: Record<string, unknown>): { buy?: string; package?: string; tab?: string } => ({
+    ...(typeof s["buy"] === "string" ? { buy: s["buy"].slice(0, 120) } : {}),
+    ...(typeof s["package"] === "string" ? { package: s["package"].slice(0, 80) } : {}),
+    ...(typeof s["tab"] === "string" ? { tab: s["tab"].slice(0, 40) } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Client workspace — Haider Mohsin" },
@@ -15,5 +18,12 @@ export const Route = createFileRoute("/app")({
 });
 
 function App() {
-  return <ClientPortal buy={Route.useSearch().buy} />;
+  const search = Route.useSearch();
+  return (
+    <ClientPortal
+      buy={search.buy}
+      packageSlug={search.package}
+      initialTab={search.tab}
+    />
+  );
 }

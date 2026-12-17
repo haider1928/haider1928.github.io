@@ -14,6 +14,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { createGuestOrder } from "@/lib/order.functions";
 import { toast } from "sonner";
+import { getSupabase } from "@/lib/supabase";
 
 type BuyProps = {
   name: string;
@@ -45,9 +46,17 @@ export function BuyButton({
     <>
       <button
         type="button"
-        onClick={(e) => {
+        onClick={async (e) => {
           e.preventDefault();
           e.stopPropagation();
+          const sb = getSupabase();
+          const session = sb ? (await sb.auth.getSession()).data.session : null;
+          if (session) {
+            const params = new URLSearchParams({ buy: name });
+            if (packageSlug) params.set("package", packageSlug);
+            window.location.href = `/app?${params.toString()}`;
+            return;
+          }
           setOpen(true);
         }}
         className={`inline-flex items-center justify-center gap-1.5 rounded-md transition-colors ${base} ${look} ${className}`}
@@ -89,11 +98,12 @@ function BuyDialog({
   const [brief, setBrief] = useState("");
   const [links, setLinks] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState("");
   const [busy, setBusy] = useState(false);
   const idempotencyAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const siteKey = (import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string | undefined)?.trim();
 
   useEffect(() => {
-    const siteKey = import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string | undefined;
     if (!open || !siteKey || document.querySelector("script[data-turnstile]")) return;
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -105,11 +115,18 @@ function BuyDialog({
 
   useEffect(() => {
     (window as Window & { onTurnstileOrder?: (token: string) => void }).onTurnstileOrder =
-      setTurnstileToken;
+      (token: string) => {
+        setTurnstileToken(token);
+        setTurnstileError("");
+      };
   }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (siteKey && !turnstileToken) {
+      setTurnstileError("Complete the security check before continuing.");
+      return;
+    }
     setBusy(true);
     const payload = {
       name: fullName,
@@ -137,13 +154,24 @@ function BuyDialog({
         data: { ...payload, idempotencyKey: idempotencyAttempt.current.key },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The order couldn't be saved.");
+      const raw = error instanceof Error ? error.message : "";
+      const message =
+        raw.includes("Too small") || raw.includes("brief")
+          ? "Tell us a little more about what you need (at least 10 characters)."
+          : raw.includes("email")
+            ? "Enter a valid email address."
+            : raw.includes("name")
+              ? "Enter your name."
+              : "Please check the details and try again.";
+      toast.error(message);
+      setTurnstileError(message);
       setBusy(false);
       return;
     }
     setBusy(false);
     if (!result.ok) {
       toast.error(result.message);
+      setTurnstileError(result.message);
       return;
     }
     idempotencyAttempt.current = null;
@@ -200,12 +228,22 @@ function BuyDialog({
               onChange={(e) => setLinks(e.target.value)}
             />
           </label>
-          {import.meta.env["VITE_TURNSTILE_SITE_KEY"] && (
+          {siteKey && (
             <div
               className="cf-turnstile"
-              data-sitekey={import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string}
+              data-sitekey={siteKey}
               data-callback="onTurnstileOrder"
             />
+          )}
+          {!siteKey && (
+            <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              Secure checkout is unavailable right now. Please use WhatsApp or email below.
+            </p>
+          )}
+          {turnstileError && (
+            <p className="text-sm text-destructive" role="alert">
+              {turnstileError}
+            </p>
           )}
           <button
             className="h-11 rounded-md bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"

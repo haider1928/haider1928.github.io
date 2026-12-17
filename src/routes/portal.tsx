@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -8,9 +8,10 @@ import {
   Home,
   MessageSquare,
   PackageOpen,
+  ShoppingBag,
   Settings,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PersistentAssistantChat } from "@/components/portal/Assistant";
 import { WorkspaceShell, type WorkspaceNavItem } from "@/components/portal/WorkspaceShell";
@@ -19,10 +20,16 @@ import type { ClientOrderRequest, ClientProject, Order } from "@/lib/portal";
 import { submitClientOrderRequest } from "@/lib/portal.functions";
 import type { Payment } from "@/lib/payments";
 import { getSupabase } from "@/lib/supabase";
+import { useServerFn } from "@tanstack/react-start";
+import { createAuthenticatedOrder } from "@/lib/order.functions";
+import { contentQuery } from "@/lib/content";
 
 export const Route = createFileRoute("/portal")({
-  validateSearch: (s: Record<string, unknown>): { buy?: string } =>
-    typeof s["buy"] === "string" ? { buy: s["buy"].slice(0, 120) } : {},
+  validateSearch: (s: Record<string, unknown>): { buy?: string; package?: string; tab?: string } => ({
+    ...(typeof s["buy"] === "string" ? { buy: s["buy"].slice(0, 120) } : {}),
+    ...(typeof s["package"] === "string" ? { package: s["package"].slice(0, 80) } : {}),
+    ...(typeof s["tab"] === "string" ? { tab: s["tab"].slice(0, 40) } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Client portal — Haider Mohsin" },
@@ -42,6 +49,7 @@ const nav: WorkspaceNavItem[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "orders", label: "Orders", icon: PackageOpen },
   { id: "payments", label: "Payments", icon: CreditCard },
+  { id: "services", label: "Services", icon: ShoppingBag },
   { id: "assistant", label: "Assistant", icon: MessageSquare },
   { id: "settings", label: "Settings", icon: Settings },
 ];
@@ -55,10 +63,25 @@ type PortalPackage = {
 };
 
 export function Portal() {
-  return <ClientPortal buy={Route.useSearch().buy} />;
+  const search = Route.useSearch();
+  return (
+    <ClientPortal
+      buy={search.buy}
+      packageSlug={search.package}
+      initialTab={search.tab}
+    />
+  );
 }
 
-export function ClientPortal({ buy }: { buy: string | undefined }) {
+export function ClientPortal({
+  buy,
+  packageSlug,
+  initialTab,
+}: {
+  buy: string | undefined;
+  packageSlug: string | undefined;
+  initialTab: string | undefined;
+}) {
   const sb = getSupabase();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
@@ -94,7 +117,16 @@ export function ClientPortal({ buy }: { buy: string | undefined }) {
         Checking your account…
       </p>
     );
-  return session ? <PortalDashboard session={session} buy={buy} /> : <SignIn />;
+  return session ? (
+    <PortalDashboard
+      session={session}
+      buy={buy}
+      packageSlug={packageSlug}
+      initialTab={initialTab}
+    />
+  ) : (
+    <SignIn />
+  );
 }
 
 function SignIn() {
@@ -163,12 +195,24 @@ function SignIn() {
   );
 }
 
-function PortalDashboard({ session, buy }: { session: Session; buy: string | undefined }) {
+function PortalDashboard({
+  session,
+  buy,
+  packageSlug,
+  initialTab,
+}: {
+  session: Session;
+  buy: string | undefined;
+  packageSlug: string | undefined;
+  initialTab: string | undefined;
+}) {
   const sb = getSupabase()!;
   const queryClient = useQueryClient();
   const userId = session.user.id;
   const email = session.user.email ?? "";
-  const [activeTab, setActiveTab] = useState<PortalTab>("home");
+  const [activeTab, setActiveTab] = useState<PortalTab>(
+    nav.some((item) => item.id === initialTab) ? (initialTab as PortalTab) : "home",
+  );
 
   useEffect(() => {
     if (buy) setActiveTab("orders");
@@ -297,6 +341,7 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
   const duePayments = allPayments.filter(
     (payment) => payment.status === "due" && Boolean(payment.payment_url),
   );
+  const { data: catalog } = useSuspenseQuery(contentQuery);
 
   return (
     <WorkspaceShell
@@ -382,9 +427,14 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
               </Link>
             </div>
             {buy && (
-              <p className="mt-4 text-sm text-muted-foreground">
-                You were looking at {buy}. Browse available packages or ask a question in Assistant.
-              </p>
+              <AuthenticatedOrderForm
+                accessToken={session.access_token}
+                name={buy}
+                packageSlug={packageSlug}
+                fullName={fullName ?? ""}
+                email={email}
+                onSubmitted={() => void orders.refetch()}
+              />
             )}
             <OrderList
               orders={orders.data ?? []}
@@ -412,6 +462,61 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
             />
           </section>
         )}
+        {activeTab === "services" && (
+          <section className="mx-auto max-w-6xl px-5 py-7 md:px-8">
+            <h2 className="text-xl font-semibold tracking-tight">Services and packages</h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Browse the same catalog available on the public site. Package prices are indicative
+              until scope is confirmed.
+            </p>
+            <div className="mt-6 grid gap-8 lg:grid-cols-2">
+              <section>
+                <h3 className="text-base font-semibold">Services</h3>
+                <ul className="mt-3 divide-y divide-border border-y border-border">
+                  {catalog.services.map((service) => (
+                    <li key={service.slug} className="flex items-center justify-between gap-4 py-4">
+                      <div className="min-w-0">
+                        <p className="font-medium">{service.name}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{service.tagline}</p>
+                      </div>
+                      <Link
+                        to="/app"
+                        search={{ buy: service.name }}
+                        className={quietButton}
+                        aria-label={`Get ${service.name}`}
+                      >
+                        Get this
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section>
+                <h3 className="text-base font-semibold">Packages</h3>
+                <ul className="mt-3 divide-y divide-border border-y border-border">
+                  {(packages.data ?? []).map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-4 py-4">
+                      <div className="min-w-0">
+                        <p className="font-medium">{item.name}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{item.tagline}</p>
+                        <p className="mt-1 font-mono text-xs text-primary">
+                          ${Number(item.final_price_usd).toFixed(2)} USD
+                        </p>
+                      </div>
+                      <Link
+                        to="/app"
+                        search={{ buy: item.name, package: item.slug }}
+                        className={quietButton}
+                      >
+                        Get this
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </section>
+        )}
         {activeTab === "assistant" && (
           <PersistentAssistantChat userId={userId} accessToken={session.access_token} />
         )}
@@ -428,6 +533,117 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
         )}
       </div>
     </WorkspaceShell>
+  );
+}
+
+function AuthenticatedOrderForm({
+  accessToken,
+  name,
+  packageSlug,
+  fullName,
+  email,
+  onSubmitted,
+}: {
+  accessToken: string;
+  name: string;
+  packageSlug: string | undefined;
+  fullName: string;
+  email: string;
+  onSubmitted: () => void;
+}) {
+  const submitOrder = useServerFn(createAuthenticatedOrder);
+  const [contactName, setContactName] = useState(fullName);
+  const [contactEmail, setContactEmail] = useState(email);
+  const [brief, setBrief] = useState(`I'm interested in ${name}.`);
+  const [links, setLinks] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const result = await submitOrder({
+        data: {
+          accessToken,
+          name: contactName,
+          email: contactEmail,
+          serviceName: name,
+          ...(packageSlug ? { packageSlug } : {}),
+          brief,
+          links,
+        },
+      });
+      if (!result.ok) throw new Error(result.message);
+      toast.success("Order submitted for review.");
+      onSubmitted();
+    } catch (error) {
+      const raw = error instanceof Error ? error.message : "";
+      toast.error(
+        raw.includes("brief")
+          ? "Add a little more detail about what you need."
+          : raw.includes("email")
+            ? "Enter a valid email address."
+            : raw || "The order couldn't be saved.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="mt-5 grid gap-3 rounded-md border border-border bg-card p-4"
+      onSubmit={submit}
+    >
+      <div>
+        <p className="text-sm font-semibold">Place an order: {name}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          No security check needed for your signed-in account.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-sm font-medium">
+          Your name
+          <input
+            className={input}
+            required
+            value={contactName}
+            onChange={(event) => setContactName(event.target.value)}
+          />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Email address
+          <input
+            className={input}
+            type="email"
+            required
+            value={contactEmail}
+            onChange={(event) => setContactEmail(event.target.value)}
+          />
+        </label>
+      </div>
+      <label className="grid gap-1.5 text-sm font-medium">
+        What do you need?
+        <textarea
+          className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-sm"
+          required
+          maxLength={2000}
+          value={brief}
+          onChange={(event) => setBrief(event.target.value)}
+        />
+      </label>
+      <label className="grid gap-1.5 text-sm font-medium">
+        Reference links (optional)
+        <input
+          className={input}
+          value={links}
+          onChange={(event) => setLinks(event.target.value)}
+        />
+      </label>
+      <button className={button} disabled={busy}>
+        {busy ? "Saving…" : "Submit order"}
+      </button>
+    </form>
   );
 }
 

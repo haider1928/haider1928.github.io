@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  LoaderCircle,
   MessageSquare,
   Pencil,
   Plus,
@@ -62,6 +61,7 @@ export function AssistantChat({
   const [busy, setBusy] = useState(false);
   const [guestSessionId, setGuestSessionId] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const publicComposer = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (service && !messages.length)
@@ -82,6 +82,13 @@ export function AssistantChat({
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, busy]);
+
+  useEffect(() => {
+    const element = publicComposer.current;
+    if (!element) return;
+    element.style.height = "0px";
+    element.style.height = `${Math.min(element.scrollHeight, 128)}px`;
+  }, [text]);
 
   async function send(raw: string) {
     const q = raw.trim();
@@ -116,7 +123,21 @@ export function AssistantChat({
         return;
       }
       const photos = r.imageQuery ? await findPhotos(r.imageQuery) : [];
-      setMessages([...next, { role: "model", text: r.reply, services: r.services, photos }]);
+      const streamed: Msg = { role: "model", text: "", services: r.services, photos };
+      setMessages([...next, streamed]);
+      let index = 0;
+      const timer = window.setInterval(() => {
+        index = Math.min(r.reply.length, index + 12);
+        setMessages((current) => [
+          ...current.slice(0, -1),
+          { ...streamed, text: r.reply.slice(0, index) },
+        ]);
+        if (index >= r.reply.length) {
+          window.clearInterval(timer);
+          setBusy(false);
+        }
+      }, 18);
+      return;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Something went wrong. Please try again.";
       setMessages([...next, { role: "model", text: msg, failed: true }]);
@@ -228,7 +249,12 @@ export function AssistantChat({
             </div>
           ),
         )}
-        {busy && <p className="text-muted-foreground">Thinking…</p>}
+        {busy && !messages.some((message) => message.role === "model" && message.text === "") && (
+          <div className="space-y-2" role="status" aria-label="Thinking">
+            <div className="h-3 w-48 animate-pulse rounded bg-muted" />
+            <div className="h-3 w-72 max-w-full animate-pulse rounded bg-muted" />
+          </div>
+        )}
         <div ref={end} />
       </div>
 
@@ -242,14 +268,22 @@ export function AssistantChat({
         <label htmlFor="public-assistant-message" className="text-xs font-medium">
           Message
         </label>
-        <div className="flex gap-2">
-          <input
+        <div className="flex items-end gap-2">
+          <textarea
             id="public-assistant-message"
-            className="h-12 min-w-0 flex-1 rounded-md border border-input bg-card px-4"
+            ref={publicComposer}
+            className="min-h-12 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border border-input bg-card px-4 py-3 leading-6"
             placeholder="I run a coffee shop…"
             maxLength={800}
+            rows={1}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (text.trim() && !busy) void send(text);
+              }
+            }}
           />
           <button
             className="press inline-flex h-12 items-center gap-2 rounded-md bg-primary px-5 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
@@ -287,7 +321,11 @@ export function PersistentAssistantChat({
   const [renamingId, setRenamingId] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [deleteId, setDeleteId] = useState("");
+  const [streamedReply, setStreamedReply] = useState("");
+  const [streamedServices, setStreamedServices] = useState<{ slug: string; name: string }[]>([]);
+  const [streamedPhotos, setStreamedPhotos] = useState<Photo[]>([]);
   const end = useRef<HTMLDivElement>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
 
   const conversations = useQuery({
     queryKey: ["assistant-conversations", userId],
@@ -322,6 +360,12 @@ export function PersistentAssistantChat({
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages.data, busy]);
+  useEffect(() => {
+    const element = draftRef.current;
+    if (!element) return;
+    element.style.height = "0px";
+    element.style.height = `${Math.min(element.scrollHeight, 128)}px`;
+  }, [draft]);
 
   async function createConversation() {
     const { data, error } = await sb
@@ -344,12 +388,27 @@ export function PersistentAssistantChat({
     if (!message || busy) return;
     setBusy(true);
     setDraft("");
+    setStreamedReply("");
+    setStreamedServices([]);
+    setStreamedPhotos([]);
     try {
       const conversationId = selectedId || (await createConversation());
       if (!conversationId) return;
-      await sendSavedAssistantMessage({
+      const result = await sendSavedAssistantMessage({
         data: { accessToken, conversationId, message },
       });
+      const photos = result.imageQuery ? await findPhotos(result.imageQuery) : [];
+      setStreamedServices(result.services);
+      setStreamedPhotos(photos);
+      let index = 0;
+      const timer = window.setInterval(() => {
+        index = Math.min(result.reply.length, index + 12);
+        setStreamedReply(result.reply.slice(0, index));
+        if (index >= result.reply.length) {
+          window.clearInterval(timer);
+          setBusy(false);
+        }
+      }, 18);
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["assistant-messages", userId, conversationId],
@@ -358,14 +417,13 @@ export function PersistentAssistantChat({
       ]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The assistant couldn't reply.");
+      setBusy(false);
       const failedId = selectedId;
       if (failedId) {
         await queryClient.invalidateQueries({
           queryKey: ["assistant-messages", userId, failedId],
         });
       }
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -575,13 +633,52 @@ export function PersistentAssistantChat({
               </article>
             ))}
             {busy && (
-              <p
-                className="mb-4 flex items-center gap-2 text-sm text-muted-foreground"
-                role="status"
-              >
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                Thinking…
-              </p>
+              streamedReply ? (
+                <article className="mr-auto mb-5 max-w-[88%] whitespace-pre-wrap text-sm leading-6">
+                  {streamedReply}
+                  {streamedServices.length > 0 && (
+                    <ul className="mt-4 divide-y divide-border border-y border-border">
+                      {streamedServices.map((service) => (
+                        <li key={service.slug}>
+                          <Link
+                            to="/services/$slug"
+                            params={{ slug: service.slug }}
+                            className="flex items-center justify-between py-3 font-semibold text-primary"
+                          >
+                            {service.name}
+                            <ArrowRight className="h-4 w-4" aria-hidden />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {streamedPhotos.length > 0 && (
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {streamedPhotos.map((photo) => (
+                        <a
+                          key={photo.id}
+                          href={photo.foreign_landing_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={photo.creator ?? "Source"}
+                        >
+                          <img
+                            src={photo.thumbnail}
+                            alt="Reference photo"
+                            loading="lazy"
+                            className="aspect-[4/3] w-full rounded-md object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ) : (
+                <div className="mb-4 space-y-2" role="status" aria-label="Thinking">
+                  <div className="h-3 w-48 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-72 max-w-full animate-pulse rounded bg-muted" />
+                </div>
+              )
             )}
             <div ref={end} />
           </div>
@@ -599,12 +696,19 @@ export function PersistentAssistantChat({
             </label>
             <textarea
               id="saved-assistant-message"
-              className="min-h-11 max-h-32 min-w-0 flex-1 resize-y rounded-md border border-input bg-card px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              ref={draftRef}
+              className="min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border border-input bg-card px-3 py-2.5 text-sm leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="Ask about your project…"
               maxLength={4000}
               rows={1}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  if (draft.trim() && !busy) void send(draft);
+                }
+              }}
             />
             <button
               className="inline-flex h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"

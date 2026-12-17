@@ -46,7 +46,7 @@ export function SiteHeader() {
           {nav.map((n) => (
             <Link
               key={n.to}
-              to={n.to}
+              to={n.to === "/assistant" && session ? "/app/assistant" : n.to}
               className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               activeProps={{
                 className: "rounded-md px-3 py-2 text-sm text-foreground bg-secondary",
@@ -79,7 +79,7 @@ export function SiteHeader() {
             {nav.map((n) => (
               <Link
                 key={n.to}
-                to={n.to}
+                to={n.to === "/assistant" && session ? "/app/assistant" : n.to}
                 onClick={() => setOpen(false)}
                 className="rounded-md px-3 py-3 text-base hover:bg-secondary"
               >
