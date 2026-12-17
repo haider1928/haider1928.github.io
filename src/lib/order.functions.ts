@@ -4,6 +4,7 @@ import { z } from "zod";
 import { verifyTurnstile } from "./turnstile.server";
 
 const orderSchema = z.object({
+  idempotencyKey: z.uuid(),
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(200),
   serviceId: z.string().uuid().optional(),
@@ -101,6 +102,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const { data: row, error } = await admin
       .from("orders")
       .insert({
+        idempotency_key: data.idempotencyKey,
         contact_email: data.email,
         contact_name: data.name,
         email: data.email,
@@ -112,6 +114,17 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         brief_detail: {
           links: data.links,
           ip_hash: ipHash,
+          idempotency_hash: await sha256(
+            JSON.stringify({
+              name: data.name,
+              email: data.email,
+              serviceId: data.serviceId ?? null,
+              packageId,
+              serviceName: orderServiceName,
+              brief: data.brief,
+              links: data.links,
+            }),
+          ),
           ...(data.packageSlug ? { package_slug: data.packageSlug } : {}),
         },
         note: data.brief,
@@ -121,6 +134,40 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error || !row) {
+      if (error?.code === "23505") {
+        const { data: existing, error: existingError } = await admin
+          .from("orders")
+          .select("id,brief_detail")
+          .eq("idempotency_key", data.idempotencyKey)
+          .maybeSingle();
+        if (existingError) {
+          console.error("Could not check the existing guest order", existingError);
+          return {
+            ok: false,
+            reason: "error",
+            message: "The order may already be saved. Check your email before trying again.",
+          };
+        }
+        const expectedHash = await sha256(
+          JSON.stringify({
+            name: data.name,
+            email: data.email,
+            serviceId: data.serviceId ?? null,
+            packageId,
+            serviceName: orderServiceName,
+            brief: data.brief,
+            links: data.links,
+          }),
+        );
+        if (existing?.brief_detail?.idempotency_hash === expectedHash) {
+          return { ok: true, id: existing.id };
+        }
+        return {
+          ok: false,
+          reason: "error",
+          message: "This order request was already used. Refresh the page and try again.",
+        };
+      }
       console.error("Guest order insert failed", error);
       return { ok: false, reason: "error", message: "Something went wrong saving your order." };
     }

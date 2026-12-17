@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Linkedin, Mail, MessageCircle, ShoppingBag } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { contentQuery, waLink } from "@/lib/content";
 import {
   Dialog,
@@ -90,6 +90,7 @@ function BuyDialog({
   const [links, setLinks] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const idempotencyAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   useEffect(() => {
     const siteKey = import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string | undefined;
@@ -110,14 +111,42 @@ function BuyDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    const result = await submitOrder({
-      data: { name: fullName, email, serviceName: name, packageSlug, brief, links, turnstileToken },
+    const payload = {
+      name: fullName,
+      email,
+      serviceName: name,
+      packageSlug,
+      brief,
+      links,
+      turnstileToken,
+    };
+    const fingerprint = JSON.stringify({
+      name: payload.name,
+      email: payload.email,
+      serviceName: payload.serviceName,
+      packageSlug: payload.packageSlug,
+      brief: payload.brief,
+      links: payload.links,
     });
+    if (idempotencyAttempt.current?.fingerprint !== fingerprint) {
+      idempotencyAttempt.current = { fingerprint, key: crypto.randomUUID() };
+    }
+    let result;
+    try {
+      result = await submitOrder({
+        data: { ...payload, idempotencyKey: idempotencyAttempt.current.key },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The order couldn't be saved.");
+      setBusy(false);
+      return;
+    }
     setBusy(false);
     if (!result.ok) {
       toast.error(result.message);
       return;
     }
+    idempotencyAttempt.current = null;
     toast.success("Order saved. Check your email for the review and claim link.");
     onOpenChange(false);
     window.location.href = `/order/${result.id}`;
@@ -132,37 +161,45 @@ function BuyDialog({
           <DialogDescription className="font-mono text-sm text-primary">{price}</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={submit}>
-          <input
-            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
-            placeholder="Your name"
-            autoComplete="name"
-            required
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-          />
-          <input
-            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
-            placeholder="Email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <textarea
-            className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            placeholder="What do you need?"
-            maxLength={2000}
-            required
-            value={brief}
-            onChange={(e) => setBrief(e.target.value)}
-          />
-          <input
-            className="h-11 rounded-md border border-input bg-background px-3 text-sm"
-            placeholder="Optional reference links"
-            value={links}
-            onChange={(e) => setLinks(e.target.value)}
-          />
+          <label className="grid gap-1.5 text-sm font-medium">
+            Your name
+            <input
+              className="h-11 rounded-md border border-input bg-background px-3 text-sm font-normal"
+              autoComplete="name"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Email address
+            <input
+              className="h-11 rounded-md border border-input bg-background px-3 text-sm font-normal"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            What do you need?
+            <textarea
+              className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm font-normal"
+              maxLength={2000}
+              required
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Reference links (optional)
+            <input
+              className="h-11 rounded-md border border-input bg-background px-3 text-sm font-normal"
+              value={links}
+              onChange={(e) => setLinks(e.target.value)}
+            />
+          </label>
           {import.meta.env["VITE_TURNSTILE_SITE_KEY"] && (
             <div
               className="cf-turnstile"

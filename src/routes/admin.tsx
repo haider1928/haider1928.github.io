@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, Loader2, LogOut, Mail, MessageCircle, Search } from "lucide-react";
+import { Download, Loader2, Mail, MessageCircle, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -79,8 +79,17 @@ function Admin() {
     return <PasswordRecovery onComplete={() => setPasswordRecovery(false)} />;
   if (!session) return <Login />;
   return (
-    <AdminArea>
-      <Dashboard email={session.user.email ?? ""} />
+    <AdminArea
+      email={session.user.email ?? ""}
+      name={String(session.user.user_metadata?.["full_name"] ?? "")}
+      content={{
+        catalog: <ServiceCatalogManager />,
+        packages: <PackageCatalogManager />,
+        quick: <ContentManager />,
+        artwork: <RepoArtworkManager />,
+      }}
+    >
+      <Dashboard />
     </AdminArea>
   );
 }
@@ -115,24 +124,28 @@ function Login() {
           setBusy(false);
         }}
       >
-        <input
-          className={input}
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
-          required
-        />
-        <input
-          className={input}
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-          required
-        />
+        <label className="grid gap-1.5 text-sm font-medium">
+          Email
+          <input
+            className={input}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Password
+          <input
+            className={input}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </label>
         {err && <p className="text-sm text-destructive">{err}</p>}
         <button
           disabled={busy}
@@ -144,7 +157,7 @@ function Login() {
       <button
         type="button"
         disabled={resetBusy}
-        className="mt-4 text-sm text-primary underline-offset-4 hover:underline disabled:opacity-60"
+        className="mt-4 text-sm text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground"
         onClick={async () => {
           setErr("");
           setResetSent(false);
@@ -197,26 +210,30 @@ function PasswordRecovery({ onComplete }: { onComplete: () => void }) {
           onComplete();
         }}
       >
-        <input
-          className={input}
-          type="password"
-          placeholder="New password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
-        <input
-          className={input}
-          type="password"
-          placeholder="Confirm new password"
-          value={confirmation}
-          onChange={(e) => setConfirmation(e.target.value)}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
+        <label className="grid gap-1.5 text-sm font-medium">
+          New password
+          <input
+            className={input}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Confirm new password
+          <input
+            className={input}
+            type="password"
+            value={confirmation}
+            onChange={(e) => setConfirmation(e.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+        </label>
         {err && <p className="text-sm text-destructive">{err}</p>}
         <button
           disabled={busy}
@@ -229,10 +246,9 @@ function PasswordRecovery({ onComplete }: { onComplete: () => void }) {
   );
 }
 
-function Dashboard({ email }: { email: string }) {
+function Dashboard() {
   const sb = getSupabase()!;
   const [rows, setRows] = useState<Sub[]>([]);
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -240,23 +256,16 @@ function Dashboard({ email }: { email: string }) {
   const [service, setService] = useState("all");
   const [from, setFrom] = useState("");
   const [open, setOpen] = useState<Sub | null>(null);
-  const [tab, setTab] = useState<"inbox" | "content" | "catalog" | "packages" | "repo-artwork">(
-    "inbox",
-  );
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data: admin } = await sb.rpc("is_admin");
-    setIsAdmin(Boolean(admin));
-    if (admin) {
-      const { data, error } = await sb
-        .from("submissions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(1000);
-      if (error) toast.error(error.message);
-      setRows((data as Sub[]) ?? []);
-    }
+    const { data, error } = await sb
+      .from("submissions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (error) toast.error(error.message);
+    setRows((data as Sub[]) ?? []);
     setLoading(false);
   }, [sb]);
   useEffect(() => void load(), [load]);
@@ -311,179 +320,130 @@ function Dashboard({ email }: { email: string }) {
     a.click();
   };
 
-  if (isAdmin === false)
-    return (
-      <Shell>
-        <p>Signed in as {email}, but this account isn't on the admin list.</p>
-        <button onClick={() => sb.auth.signOut()} className="mt-4 text-sm text-primary">
-          Sign out
-        </button>
-      </Shell>
-    );
-
   const newCount = rows.filter((r) => r.status === "new").length;
   const purposes = [...new Set(rows.map((r) => r.purpose))];
   const services = [...new Set(rows.flatMap((r) => r.services))];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold">Admin</h1>
-          {newCount > 0 && (
-            <span className="rounded-full bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
-              {newCount} new
-            </span>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setTab("inbox")}
-            className={`h-9 rounded-md px-3 text-sm ${tab === "inbox" ? "bg-secondary" : ""}`}
-          >
-            Submissions
-          </button>
-          <button
-            onClick={() => setTab("content")}
-            className={`h-9 rounded-md px-3 text-sm ${tab === "content" ? "bg-secondary" : ""}`}
-          >
-            Quick content
-          </button>
-          <button
-            onClick={() => setTab("catalog")}
-            className={`h-9 rounded-md px-3 text-sm ${tab === "catalog" ? "bg-secondary" : ""}`}
-          >
-            Service catalog
-          </button>
-          <button
-            onClick={() => setTab("packages")}
-            className={`h-9 rounded-md px-3 text-sm ${tab === "packages" ? "bg-secondary" : ""}`}
-          >
-            Packages
-          </button>
-          <button
-            onClick={() => setTab("repo-artwork")}
-            className={`h-9 rounded-md px-3 text-sm ${tab === "repo-artwork" ? "bg-secondary" : ""}`}
-          >
-            GitHub artwork
-          </button>
-          <button
-            onClick={() => sb.auth.signOut()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm"
-          >
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
-        </div>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">Contact submissions</h2>
+        {newCount > 0 && (
+          <span className="rounded-md bg-secondary px-2.5 py-1 text-xs font-semibold">
+            {newCount} new
+          </span>
+        )}
+      </header>
+      <div className="mt-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto_auto]">
+        <label className="grid gap-1.5 text-xs font-medium">
+          Search
+          <span className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              className={`${input} w-full pl-9`}
+              placeholder="Name, email, answers…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </span>
+        </label>
+        <label className="grid gap-1.5 text-xs font-medium">
+          Status
+          <select className={input} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            {SUBMISSION_STATUSES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-xs font-medium">
+          Purpose
+          <select className={input} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+            <option value="all">All purposes</option>
+            {purposes.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-xs font-medium">
+          Service
+          <select className={input} value={service} onChange={(e) => setService(e.target.value)}>
+            <option value="all">All services</option>
+            {services.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-xs font-medium">
+          From date
+          <input
+            type="date"
+            className={input}
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <button
+          onClick={exportCsv}
+          className="inline-flex h-10 self-end items-center gap-1.5 rounded-md border border-border px-3 text-sm"
+        >
+          <Download className="h-4 w-4" /> CSV
+        </button>
       </div>
 
-      {tab === "catalog" ? (
-        <ServiceCatalogManager />
-      ) : tab === "packages" ? (
-        <PackageCatalogManager />
-      ) : tab === "repo-artwork" ? (
-        <RepoArtworkManager />
-      ) : tab === "content" ? (
-        <ContentManager />
-      ) : (
-        <>
-          <div className="mt-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto_auto]">
-            <label className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                className={`${input} w-full pl-9`}
-                placeholder="Search name, email, answers…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </label>
-            <select className={input} value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">All statuses</option>
-              {SUBMISSION_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
+      <div className="surface mt-4 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b border-border">
+              {["Date", "Name", "Purpose", "Services", "Status"].map((h) => (
+                <th key={h} className="p-3 font-medium">
+                  {h}
+                </th>
               ))}
-            </select>
-            <select className={input} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-              <option value="all">All purposes</option>
-              {purposes.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select className={input} value={service} onChange={(e) => setService(e.target.value)}>
-              <option value="all">All services</option>
-              {services.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <input
-              type="date"
-              className={input}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              aria-label="From date"
-            />
-            <button
-              onClick={exportCsv}
-              className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border px-3 text-sm"
-            >
-              <Download className="h-4 w-4" /> CSV
-            </button>
-          </div>
-
-          <div className="surface mt-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr className="border-b border-border">
-                  {["Date", "Name", "Purpose", "Services", "Status"].map((h) => (
-                    <th key={h} className="p-3 font-medium">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {loading && (
-                  <tr>
-                    <td colSpan={5} className="p-6 text-center">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin" />
-                    </td>
-                  </tr>
-                )}
-                {!loading && filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      No submissions yet.
-                    </td>
-                  </tr>
-                )}
-                {filtered.map((r) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => setOpen(r)}
-                    className="cursor-pointer border-b border-border hover:bg-secondary/50"
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
+              <tr>
+                <td colSpan={5} className="p-6 text-center">
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+                </td>
+              </tr>
+            )}
+            {!loading && filtered.length === 0 && (
+              <tr>
+                <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                  No submissions yet.
+                </td>
+              </tr>
+            )}
+            {filtered.map((r) => (
+              <tr
+                key={r.id}
+                onClick={() => setOpen(r)}
+                className="cursor-pointer border-b border-border hover:bg-secondary/50"
+              >
+                <td className="p-3 font-mono text-xs">{new Date(r.created_at).toLocaleString()}</td>
+                <td className="p-3">
+                  {r.name}
+                  <span className="block text-xs text-muted-foreground">
+                    {r.email || r.phone || "No contact"}
+                  </span>
+                </td>
+                <td className="p-3">{r.purpose}</td>
+                <td className="p-3 text-xs">{r.services.join(", ")}</td>
+                <td className="p-3">
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-xs ${r.status === "new" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
                   >
-                    <td className="p-3 font-mono text-xs">
-                      {new Date(r.created_at).toLocaleString()}
-                    </td>
-                    <td className="p-3">
-                      {r.name}
-                      <span className="block text-xs text-muted-foreground">{r.email}</span>
-                    </td>
-                    <td className="p-3">{r.purpose}</td>
-                    <td className="p-3 text-xs">{r.services.join(", ")}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-xs ${r.status === "new" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+                    {r.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {open && (
         <Detail sub={open} onClose={() => setOpen(null)} onUpdate={(p) => update(open.id, p)} />
@@ -616,17 +576,18 @@ function ContentManager() {
   };
   return (
     <div className="mt-6">
-      <div className="flex gap-2">
-        {(["services", "offers", "projects"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTable(t)}
-            className={`h-9 rounded-md border px-3 text-sm capitalize ${table === t ? "border-primary text-primary" : "border-border"}`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <label className="grid max-w-sm gap-1.5 text-sm font-medium">
+        Content collection
+        <select
+          className={input}
+          value={table}
+          onChange={(event) => setTable(event.target.value as typeof table)}
+        >
+          <option value="services">Services</option>
+          <option value="offers">Offers</option>
+          <option value="projects">Projects</option>
+        </select>
+      </label>
       <p className="mt-3 text-xs text-muted-foreground">
         Quick visibility and ordering for services, offers, and projects. Edit service details and
         prices under Service catalog.
@@ -634,16 +595,18 @@ function ContentManager() {
       <ul className="surface mt-3 divide-y divide-border">
         {items.map((it) => (
           <li key={it.id} className="flex items-center gap-3 p-3 text-sm">
-            <input
-              type="number"
-              className={`${input} w-20`}
-              defaultValue={it.sort_order}
-              onBlur={(e) =>
-                Number(e.target.value) !== it.sort_order &&
-                patch(it.id, { sort_order: Number(e.target.value) })
-              }
-              aria-label="Order"
-            />
+            <label className="grid gap-1 text-xs">
+              Display order
+              <input
+                type="number"
+                className={`${input} w-24`}
+                defaultValue={it.sort_order}
+                onBlur={(e) =>
+                  Number(e.target.value) !== it.sort_order &&
+                  patch(it.id, { sort_order: Number(e.target.value) })
+                }
+              />
+            </label>
             <span className="flex-1">{it.name ?? it.title}</span>
             <label className="flex items-center gap-2">
               <input

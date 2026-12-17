@@ -14,6 +14,10 @@ export type Payment = {
   paid_at: string | null;
 };
 
+export function paymentStatusUpdate(status: PaymentStatus, paidAt = new Date().toISOString()) {
+  return status === "paid" ? { status, paid_at: paidAt } : { status, paid_at: null };
+}
+
 export interface PaymentProvider {
   createPayment(
     payment: Omit<Payment, "id" | "paid_at">,
