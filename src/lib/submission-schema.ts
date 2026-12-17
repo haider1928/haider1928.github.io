@@ -31,8 +31,8 @@ export const submissionSchema = z
     website: z.string().max(200).optional().default(""), // honeypot
     sourcePath: z.string().max(200).optional().default(""),
   })
-  .refine((d) => !d.emailRequired || d.email.length > 0, {
-    message: "Email is required",
+  .refine((d) => d.email.length > 0 || d.phone.trim().length > 0, {
+    message: "Add an email address or phone number so we can contact you.",
     path: ["email"],
   });
 

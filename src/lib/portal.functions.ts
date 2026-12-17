@@ -177,6 +177,11 @@ export const askAssistant = createServerFn({ method: "POST" })
     const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
     const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
     if (!url || !serviceKey) {
+      const missing = [
+        !url ? "SUPABASE_URL (or VITE_SUPABASE_URL)" : "",
+        !serviceKey ? "SUPABASE_SERVICE_ROLE_KEY" : "",
+      ].filter(Boolean);
+      console.error("AI chat storage is missing runtime configuration:", missing.join(", "));
       return {
         reply:
           "The AI assistant is temporarily unavailable because chat storage is not configured.",

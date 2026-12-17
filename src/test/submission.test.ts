@@ -4,14 +4,17 @@ import { isBot, isRateLimited, submissionSchema } from "@/lib/submission-schema"
 const base = { purpose: "business", name: "Ali", email: "ali@example.com", emailRequired: true };
 
 describe("submission rules", () => {
-  it("requires email when the purpose needs it", () => {
+  it("requires at least one contact method", () => {
     expect(submissionSchema.safeParse({ ...base, email: "" }).success).toBe(false);
+    expect(
+      submissionSchema.safeParse({ ...base, email: "", phone: "+92 300 1234567" }).success,
+    ).toBe(true);
   });
-  it("allows no email for 'just exploring'", () => {
+  it("rejects submissions without email or phone", () => {
     expect(
       submissionSchema.safeParse({ ...base, purpose: "exploring", email: "", emailRequired: false })
         .success,
-    ).toBe(true);
+    ).toBe(false);
   });
   it("treats a filled honeypot as a bot", () => {
     expect(isBot(submissionSchema.parse({ ...base, website: "spam.com" }))).toBe(true);

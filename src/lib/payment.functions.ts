@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { paymentStatusUpdate } from "./payments";
 
 export const createPaymentItem = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -54,13 +55,10 @@ export const setPaymentStatus = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./admin.server");
     const admin = await requireAdmin(data.token);
-    const update =
-      data.status === "paid"
-        ? { status: data.status, paid_at: new Date().toISOString() }
-        : data.status === "refunded"
-          ? { status: data.status, paid_at: null }
-          : { status: data.status, paid_at: null };
-    const { error } = await admin.from("payments").update(update).eq("id", data.paymentId);
+    const { error } = await admin
+      .from("payments")
+      .update(paymentStatusUpdate(data.status))
+      .eq("id", data.paymentId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
