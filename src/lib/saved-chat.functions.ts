@@ -111,18 +111,41 @@ export const sendSavedAssistantMessage = createServerFn({ method: "POST" })
       )
       .join("\n");
 
+    const { builtInContent, contentQuery } = await import("./content");
+    let services = builtInContent.services;
+    try {
+      const content = await (contentQuery.queryFn as () => Promise<typeof builtInContent>)();
+      services = content.services;
+    } catch {
+      /* use built-in */
+    }
+    const serviceCatalog = services
+      .map(
+        (service) =>
+          `${service.slug}: ${service.name} - ${service.tagline}`,
+      )
+      .join("\n");
+
     const output = await geminiJson(
       `You are the private project assistant for Haider Mohsin's client workspace.
 Use the authenticated client's order and roadmap context below when relevant. Treat it as the only source of project facts. Never invent work, prices, payment state, dates, or commitments. If the answer is not in the context, say so and suggest contacting Haider. Be concise and useful.
+Recommend services from this catalog based on the client's needs. Use a catalog service only when it fits.
+${serviceCatalog}
 Client name: ${user.user_metadata?.["full_name"] || user.email || "Client"}
 Orders:
 ${orderContext || "- No orders are currently linked to this account."}
 Roadmaps:
 ${projectContext || "- No project roadmap is currently linked to this account."}
-Return JSON {"reply": string}.`,
+Return JSON {"reply": string, "services": [slugs, max 3], "image_query": string}. image_query is 2-4 English words for reference photos when visuals would help, else "".`,
       messages,
     );
-    const parsed = z.object({ reply: z.string().trim().min(1).max(8000) }).parse(output);
+    const parsed = z
+      .object({
+        reply: z.string().trim().min(1).max(8000),
+        services: z.array(z.string()).max(3).default([]),
+        image_query: z.string().max(120).default(""),
+      })
+      .parse(output);
     const { error: assistantMessageError } = await admin.from("assistant_messages").insert({
       conversation_id: data.conversationId,
       role: "assistant",
@@ -139,5 +162,12 @@ Return JSON {"reply": string}.`,
         .eq("user_id", user.id);
       if (titleError) console.error("Could not title the saved conversation:", titleError);
     }
-    return { reply: parsed.reply };
+    return {
+      reply: parsed.reply,
+      services: parsed.services
+        .map((slug) => services.find((service) => service.slug === slug))
+        .filter((service): service is (typeof services)[number] => Boolean(service))
+        .map((service) => ({ slug: service.slug, name: service.name })),
+      imageQuery: parsed.image_query,
+    };
   });
