@@ -593,7 +593,7 @@ type Item = { id: string; name?: string; title?: string; published: boolean; sor
 
 function ContentManager() {
   const sb = getSupabase()!;
-  const [table, setTable] = useState<"services" | "offers" | "projects">("services");
+  const [table, setTable] = useState<"services" | "offers">("services");
   const [items, setItems] = useState<Item[]>([]);
   const load = useCallback(async () => {
     const { data } = await sb
@@ -621,12 +621,11 @@ function ContentManager() {
         >
           <option value="services">Services</option>
           <option value="offers">Offers</option>
-          <option value="projects">Projects</option>
         </select>
       </label>
       <p className="mt-3 text-xs text-muted-foreground">
-        Quick visibility and ordering for services, offers, and projects. Edit service details and
-        prices under Service catalog.
+        Quick visibility and ordering for services and offers. Edit service details and prices under
+        Catalog.
       </p>
       <ul className="surface mt-3 divide-y divide-border">
         {items.map((it) => (

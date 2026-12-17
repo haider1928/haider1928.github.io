@@ -11,7 +11,7 @@ export const createPaymentItem = createServerFn({ method: "POST" })
         title: z.string().trim().min(1).max(120),
         description: z.string().trim().max(1000).default(""),
         amountUsd: z.number().positive().max(1000000),
-        status: z.enum(["queued", "due"]).default("queued"),
+        dueDate: z.iso.date(),
         paymentUrl: z
           .union([z.literal(""), z.url()])
           .optional()
@@ -23,16 +23,18 @@ export const createPaymentItem = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./admin.server");
     const admin = await requireAdmin(data.token);
-    const { count } = await admin
+    const { count, error: countError } = await admin
       .from("payments")
       .select("id", { count: "exact", head: true })
       .eq("order_id", data.orderId);
+    if (countError) throw new Error("The existing payments couldn't be checked.");
     const { error } = await admin.from("payments").insert({
       order_id: data.orderId,
       title: data.title,
       description: data.description,
       amount_usd: data.amountUsd,
-      status: data.status,
+      status: "due",
+      due_date: data.dueDate,
       provider: "manual-payoneer",
       provider_ref: data.providerRef || null,
       payment_url: data.paymentUrl || null,
@@ -48,17 +50,20 @@ export const setPaymentStatus = createServerFn({ method: "POST" })
       .object({
         token: z.string(),
         paymentId: z.string().uuid(),
-        status: z.enum(["queued", "due", "paid", "refunded"]),
+        status: z.enum(["due", "paid"]),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./admin.server");
     const admin = await requireAdmin(data.token);
-    const { error } = await admin
+    const { data: updated, error } = await admin
       .from("payments")
       .update(paymentStatusUpdate(data.status))
-      .eq("id", data.paymentId);
+      .eq("id", data.paymentId)
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("The payment wasn't found.");
     return { ok: true };
   });

@@ -1,4 +1,4 @@
-export type PaymentStatus = "queued" | "due" | "paid" | "refunded";
+export type PaymentStatus = "due" | "to_verify" | "paid";
 
 export type Payment = {
   id: string;
@@ -7,6 +7,8 @@ export type Payment = {
   description: string;
   amount_usd: number;
   status: PaymentStatus;
+  due_date: string | null;
+  was_refunded: boolean;
   provider: string;
   provider_ref: string | null;
   payment_url: string | null;

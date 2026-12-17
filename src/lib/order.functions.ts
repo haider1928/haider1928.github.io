@@ -75,11 +75,10 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
 
     let orderServiceName = data.serviceName;
     let packageId: string | null = null;
-    let quotedAmountUsd: number | null = null;
     if (data.packageSlug) {
       const { data: selectedPackage, error: packageError } = await admin
         .from("packages")
-        .select("id,name,final_price_usd")
+        .select("id,name")
         .eq("slug", data.packageSlug)
         .eq("active", true)
         .maybeSingle();
@@ -88,7 +87,6 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
       }
       orderServiceName = selectedPackage.name;
       packageId = selectedPackage.id;
-      quotedAmountUsd = Number(selectedPackage.final_price_usd);
     }
 
     const { data: row, error } = await admin
@@ -99,12 +97,11 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
         email: data.email,
         user_id: user.id,
         package_id: packageId,
-        quoted_amount_usd: quotedAmountUsd,
         service_name: orderServiceName,
         brief_summary: data.brief,
         brief_detail: { links: data.links, created_via: "authenticated_portal" },
         note: data.brief,
-        status: "review",
+        status: "requested",
         email_verified: true,
       })
       .select("id")
@@ -169,11 +166,10 @@ export const createGuestOrder = createServerFn({ method: "POST" })
 
     let orderServiceName = data.serviceName;
     let packageId: string | null = null;
-    let quotedAmountUsd: number | null = null;
     if (data.packageSlug) {
       const { data: selectedPackage, error: packageError } = await admin
         .from("packages")
-        .select("id,name,final_price_usd")
+        .select("id,name")
         .eq("slug", data.packageSlug)
         .eq("active", true)
         .maybeSingle();
@@ -187,7 +183,6 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       }
       orderServiceName = selectedPackage.name;
       packageId = selectedPackage.id;
-      quotedAmountUsd = Number(selectedPackage.final_price_usd);
     }
 
     const ipHash = await sha256(`${ip || "unknown"}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
@@ -201,7 +196,6 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         email: data.email,
         service_id: data.serviceId ?? null,
         package_id: packageId,
-        quoted_amount_usd: quotedAmountUsd,
         service_name: orderServiceName,
         brief_summary: data.brief,
         brief_detail: {
@@ -221,7 +215,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
           ...(data.packageSlug ? { package_slug: data.packageSlug } : {}),
         },
         note: data.brief,
-        status: "review",
+        status: "requested",
         email_verified: false,
       })
       .select("id")
@@ -281,7 +275,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
           from: process.env["NOTIFY_EMAIL_FROM"] || "Haider Mohsin <orders@haidermohsin.com>",
           to: [data.email],
           subject: "Review your haidermohsin.com order",
-          html: `<p>Hi ${escapeHtml(data.name)},</p><p>Your request for <b>${escapeHtml(orderServiceName)}</b> is saved for review.</p>${quotedAmountUsd === null ? "" : `<p>Package list price: $${quotedAmountUsd.toFixed(2)} USD. The amount is not a payment request; scope and payment are confirmed after review.</p>`}<p><a href="${escapeHtml(`${origin}/order/${row.id}`)}">Review your request</a></p>${claimUrl ? `<p><a href="${escapeHtml(claimUrl)}">Verify your email and claim this order</a></p>` : ""}`,
+          html: `<p>Hi ${escapeHtml(data.name)},</p><p>Your request for <b>${escapeHtml(orderServiceName)}</b> is saved for review.</p><p><a href="${escapeHtml(`${origin}/order/${row.id}`)}">Review your request</a></p>${claimUrl ? `<p><a href="${escapeHtml(claimUrl)}">Verify your email and claim this order</a></p>` : ""}`,
         }),
       });
     }
@@ -307,7 +301,9 @@ export type GuestOrderView = {
 };
 
 export const getGuestOrder = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.uuid(), accessToken: z.string().min(1) }).parse(input),
+  )
   .handler(async ({ data }) => {
     const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
     const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -316,10 +312,13 @@ export const getGuestOrder = createServerFn({ method: "GET" })
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const { data: authData, error: authError } = await admin.auth.getUser(data.accessToken);
+    if (authError || !authData.user?.email_confirmed_at) return null;
     const { data: row } = await admin
       .from("orders")
       .select("id,contact_name,service_name,brief_summary,status,quoted_amount_usd")
       .eq("id", data.id)
+      .eq("user_id", authData.user.id)
       .maybeSingle();
     if (!row) return null;
     const { data: paymentRows } = await admin

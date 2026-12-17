@@ -168,10 +168,12 @@ alter table public.client_order_requests enable row level security;
 revoke all on public.client_order_requests from anon;
 grant select, insert, update, delete on public.client_order_requests to authenticated;
 grant all on public.client_order_requests to service_role;
+revoke insert, update, delete on public.client_order_requests from authenticated;
+grant select on public.client_order_requests to authenticated;
 drop policy if exists client_order_requests_own_read on public.client_order_requests;
-create policy client_order_requests_own_read on public.client_order_requests for select to authenticated
-  using (user_id = auth.uid());
 drop policy if exists client_order_requests_admin_all on public.client_order_requests;
+create policy client_order_requests_own_read on public.client_order_requests for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
 create policy client_order_requests_admin_all on public.client_order_requests for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 drop trigger if exists set_updated_at on public.client_order_requests;
@@ -387,8 +389,10 @@ grant all on public.admin_emails to service_role;
 revoke all on public.submissions from anon;
 
 -- Client portal ------------------------------------------------------------
+create sequence if not exists public.orders_order_number_seq;
+
 create table if not exists public.client_projects (
-  id uuid primary key default gen_random_uuid(), client_email text not null default '',
+  id uuid primary key default gen_random_uuid(), order_id uuid, client_email text not null default '',
   title text not null, summary text not null default '', thumbnail_url text, demo_url text,
   status text not null default 'planning' check (status in ('planning','in_progress','completed')),
   progress int not null default 0 check (progress between 0 and 100),
@@ -398,6 +402,8 @@ create table if not exists public.client_projects (
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  order_number bigint not null default nextval('public.orders_order_number_seq'),
+  display_id text generated always as ('HM-' || order_number) stored,
   idempotency_key uuid,
   user_id uuid references auth.users(id) on delete set null,
   contact_email text not null check (char_length(contact_email) between 3 and 200),
@@ -410,8 +416,9 @@ create table if not exists public.orders (
   brief_summary text not null default '' check (char_length(brief_summary) <= 2000),
   brief_detail jsonb not null default '{}',
   note text not null default '' check (char_length(note) <= 2000),
-  status text not null default 'review'
-    check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid')),
+  status text not null default 'requested'
+    check (status in ('requested','quoted','accepted','awaiting_payment','in_progress','review','completed','cancelled')),
+  refund_to_settle boolean not null default false,
   email_verified boolean not null default false,
   claimed_at timestamptz);
 alter table public.orders add column if not exists updated_at timestamptz not null default now();
@@ -425,6 +432,27 @@ alter table public.orders add column if not exists brief_detail jsonb not null d
 alter table public.orders add column if not exists email_verified boolean not null default false;
 alter table public.orders add column if not exists claimed_at timestamptz;
 alter table public.orders add column if not exists idempotency_key uuid;
+alter table public.orders add column if not exists order_number bigint;
+with numbered_orders as (
+  select id, row_number() over (order by created_at, id) as row_number
+  from public.orders where order_number is null
+)
+update public.orders as orders
+set order_number = 1000 + numbered_orders.row_number
+from numbered_orders where orders.id = numbered_orders.id;
+select setval(
+  'public.orders_order_number_seq',
+  greatest(1000, coalesce((select max(order_number) from public.orders), 1000)),
+  true
+);
+alter table public.orders
+  alter column order_number set default nextval('public.orders_order_number_seq'),
+  alter column order_number set not null;
+alter sequence public.orders_order_number_seq owned by public.orders.order_number;
+create unique index if not exists orders_order_number_idx on public.orders(order_number);
+alter table public.orders add column if not exists display_id text
+  generated always as ('HM-' || order_number) stored;
+alter table public.orders add column if not exists refund_to_settle boolean not null default false;
 create unique index if not exists orders_idempotency_key_idx
   on public.orders(idempotency_key) where idempotency_key is not null;
 update public.orders
@@ -433,8 +461,42 @@ set contact_email = coalesce(contact_email, email, ''),
     brief_summary = coalesce(brief_summary, note, '');
 alter table public.orders alter column user_id drop not null;
 alter table public.orders drop constraint if exists orders_status_check;
+update public.orders
+set status = case status
+  when 'new' then 'requested'
+  when 'draft' then 'requested'
+  when 'paid' then 'in_progress'
+  when 'delivered' then 'completed'
+  else status
+end;
 alter table public.orders add constraint orders_status_check
-  check (status in ('draft','review','awaiting_payment','in_progress','delivered','cancelled','new','accepted','paid'));
+  check (status in ('requested','quoted','accepted','awaiting_payment','in_progress','review','completed','cancelled'));
+
+alter table public.client_projects add column if not exists order_id uuid;
+do $$
+begin
+  alter table public.client_projects add constraint client_projects_order_id_fkey
+    foreign key (order_id) references public.orders(id) on delete set null;
+exception when duplicate_object then null;
+end $$;
+with unique_projects as (
+  select lower(trim(client_email)) as email
+  from public.client_projects where order_id is null and length(trim(client_email)) > 0
+  group by lower(trim(client_email)) having count(*) = 1
+), unique_orders as (
+  select lower(trim(contact_email)) as email, min(id::text)::uuid as order_id
+  from public.orders
+  where contact_email is not null and length(trim(contact_email)) > 0
+  group by lower(trim(contact_email)) having count(*) = 1
+)
+update public.client_projects as projects
+set order_id = orders.order_id
+from unique_projects, unique_orders as orders
+where projects.order_id is null
+  and lower(trim(projects.client_email)) = unique_projects.email
+  and unique_projects.email = orders.email;
+create unique index if not exists client_projects_one_per_order_idx
+  on public.client_projects(order_id);
 
 alter table public.client_projects enable row level security;
 alter table public.orders enable row level security;
@@ -443,29 +505,59 @@ grant select, insert, update, delete on public.client_projects, public.orders to
 grant all on public.client_projects, public.orders to service_role;
 
 drop policy if exists admin_all on public.client_projects;
-create policy admin_all on public.client_projects for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists client_projects_admin_all on public.client_projects;
+create policy client_projects_admin_all on public.client_projects for all to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists own_read on public.client_projects;
-create policy own_read on public.client_projects for select to authenticated
-  using (lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', '')));
+drop policy if exists client_projects_own_read on public.client_projects;
+create policy client_projects_own_read on public.client_projects for select to authenticated
+  using (exists (
+    select 1 from public.orders where orders.id = client_projects.order_id and orders.user_id = auth.uid()
+  ));
 
 drop policy if exists admin_all on public.orders;
-create policy admin_all on public.orders for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists orders_admin_all on public.orders;
+create policy orders_admin_all on public.orders for all to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists own_read on public.orders;
-create policy own_read on public.orders for select to authenticated using (user_id = auth.uid());
+drop policy if exists orders_own_read on public.orders;
+create policy orders_own_read on public.orders for select to authenticated using (user_id = auth.uid() or public.is_admin());
 drop policy if exists own_insert on public.orders;
-create policy own_insert on public.orders for insert to authenticated
-  with check (user_id = auth.uid() and status in ('draft','review','new'));
+drop policy if exists orders_own_insert on public.orders;
 drop policy if exists own_claim on public.orders;
-create policy own_claim on public.orders for update to authenticated
-  using (
-    user_id is null
-    and email_verified = true
-    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
-  )
-  with check (
-    user_id = auth.uid()
-    and lower(contact_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
-  );
+drop policy if exists orders_own_claim on public.orders;
+
+create or replace function public.is_allowed_order_transition(current_status text, next_status text)
+returns boolean language sql immutable set search_path = '' as $$
+  select case current_status
+    when 'requested' then next_status in ('quoted','cancelled')
+    when 'quoted' then next_status in ('accepted','cancelled')
+    when 'accepted' then next_status in ('awaiting_payment','in_progress','cancelled')
+    when 'awaiting_payment' then next_status in ('in_progress','cancelled')
+    when 'in_progress' then next_status in ('review','cancelled')
+    when 'review' then next_status in ('in_progress','completed','cancelled')
+    else false
+  end
+$$;
+revoke all on function public.is_allowed_order_transition(text, text) from public, anon, authenticated;
+grant execute on function public.is_allowed_order_transition(text, text) to service_role;
+create or replace function public.enforce_order_transition() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status is distinct from old.status
+    and not public.is_allowed_order_transition(old.status, new.status) then
+    raise exception 'Invalid order status transition: % -> %', old.status, new.status
+      using errcode = '23514';
+  end if;
+  if new.status = 'cancelled' and old.status <> 'cancelled' then
+    new.refund_to_settle := exists (
+      select 1 from public.payments where order_id = old.id and status = 'paid'
+        and was_refunded = false
+    );
+  end if;
+  return new;
+end $$;
+drop trigger if exists enforce_order_transition on public.orders;
+create trigger enforce_order_transition before update of status on public.orders
+  for each row execute function public.enforce_order_transition();
 
 drop trigger if exists set_updated_at on public.client_projects;
 create trigger set_updated_at before update on public.client_projects for each row execute function public.set_updated_at();
@@ -500,11 +592,13 @@ create table if not exists public.payments (
   title text not null,
   description text not null default '',
   amount_usd numeric(10,2) not null check (amount_usd > 0),
-  status text not null default 'queued' check (status in ('queued','due','paid','refunded')),
+  status text not null default 'due' check (status in ('due','to_verify','paid')),
   provider text not null default 'manual-payoneer',
   provider_ref text,
   payment_url text,
   due_order int not null default 0,
+  due_date date,
+  was_refunded boolean not null default false,
   paid_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now());
@@ -516,6 +610,7 @@ grant select on public.payments to authenticated;
 grant all on public.payments to service_role;
 
 drop policy if exists payments_own_read on public.payments;
+drop policy if exists payments_admin_all on public.payments;
 create policy payments_own_read on public.payments for select to authenticated
   using (exists (
     select 1 from public.orders o
@@ -526,6 +621,20 @@ create policy payments_admin_all on public.payments for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 drop trigger if exists set_updated_at on public.payments;
 create trigger set_updated_at before update on public.payments for each row execute function public.set_updated_at();
+
+alter table public.payments add column if not exists due_date date;
+alter table public.payments add column if not exists was_refunded boolean not null default false;
+alter table public.payments drop constraint if exists payments_status_check;
+update public.payments
+set was_refunded = (status = 'refunded'),
+    status = case
+      when status = 'queued' then 'due'
+      when status = 'refunded' then 'paid'
+      else status
+    end;
+alter table public.payments alter column status set default 'due';
+alter table public.payments add constraint payments_status_check
+  check (status in ('due','to_verify','paid'));
 
 ${clientOrderRequestSchema}
 

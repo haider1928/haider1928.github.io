@@ -23,12 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { ClientOrderRequest, ClientProject, Order } from "@/lib/portal";
-import { submitClientOrderRequest } from "@/lib/portal.functions";
 import type { Payment } from "@/lib/payments";
 import { getSupabase } from "@/lib/supabase";
 import { useServerFn } from "@tanstack/react-start";
 import { createAuthenticatedOrder } from "@/lib/order.functions";
 import { contentQuery } from "@/lib/content";
+import { OrderCenteredClientPortal } from "@/components/portal/OrderCenteredClientPortal";
 
 export const Route = createFileRoute("/portal")({
   validateSearch: (
@@ -79,10 +79,12 @@ export function ClientPortal({
   buy,
   packageSlug,
   initialTab,
+  orderId,
 }: {
   buy: string | undefined;
   packageSlug: string | undefined;
   initialTab: string | undefined;
+  orderId?: string;
 }) {
   const sb = getSupabase();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -154,11 +156,12 @@ export function ClientPortal({
           Checking your account…
         </p>
       ) : session ? (
-        <PortalDashboard
+        <OrderCenteredClientPortal
           session={session}
           buy={buy}
           packageSlug={packageSlug}
           initialTab={initialTab}
+          orderId={orderId}
         />
       ) : (
         <SignIn onModeChange={setIntroKind} />
@@ -955,22 +958,6 @@ function OrderList({
           </header>
           <div className="grid gap-8 py-5">
             <section>
-              <h4 className="text-base font-semibold">Package and order requests</h4>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Haider reviews package changes and cancellations before changing scope or status.
-              </p>
-              <div className="mt-3">
-                <OrderServiceActions
-                  order={selectedOrder}
-                  packages={packages}
-                  requests={requests.filter((request) => request.order_id === selectedOrder.id)}
-                  accessToken={accessToken}
-                  requestsUnavailable={requestsUnavailable}
-                  onSubmitted={onSubmitted}
-                />
-              </div>
-            </section>
-            <section>
               <h4 className="text-base font-semibold">Project roadmaps</h4>
               <p className="mt-1 text-sm text-muted-foreground">
                 Roadmaps currently linked to your account.
@@ -1029,144 +1016,6 @@ function ProjectRoadmaps({
         </article>
       ))}
     </div>
-  );
-}
-
-function OrderServiceActions({
-  order,
-  packages,
-  requests,
-  accessToken,
-  requestsUnavailable,
-  onSubmitted,
-}: {
-  order: Order;
-  packages: PortalPackage[];
-  requests: ClientOrderRequest[];
-  accessToken: string;
-  requestsUnavailable: boolean;
-  onSubmitted: () => void;
-}) {
-  const [requestedPackageSlug, setRequestedPackageSlug] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const currentRequest = requests.find((request) => request.status === "pending") ?? requests[0];
-  const closed = ["cancelled", "delivered"].includes(order.status);
-
-  async function submit(requestType: "change_package" | "cancel") {
-    setBusy(true);
-    try {
-      await submitClientOrderRequest({
-        data: {
-          accessToken,
-          orderId: order.id,
-          requestType,
-          ...(requestType === "change_package" ? { requestedPackageSlug } : {}),
-          message,
-        },
-      });
-      toast.success("Your request is waiting for review.");
-      setMessage("");
-      setRequestedPackageSlug("");
-      onSubmitted();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The request couldn't be saved.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <article className="surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h4 className="font-semibold">{order.service_name || "Service request"}</h4>
-          <p className="mt-1 text-xs capitalize text-muted-foreground">
-            {order.status.replaceAll("_", " ")}
-          </p>
-        </div>
-        {order.quoted_amount_usd !== null && order.quoted_amount_usd !== undefined && (
-          <strong className="text-sm">${Number(order.quoted_amount_usd).toFixed(2)} USD</strong>
-        )}
-      </div>
-      {currentRequest && (
-        <div className="mt-4 rounded-md bg-secondary/60 p-3 text-sm">
-          <p className="font-semibold">
-            {currentRequest.request_type === "cancel" ? "Cancellation" : "Package change"} request ·{" "}
-            <span className="capitalize">{currentRequest.status}</span>
-          </p>
-          {currentRequest.requested_package_slug && (
-            <p className="mt-1 text-muted-foreground">
-              Requested package:{" "}
-              {packages.find((item) => item.slug === currentRequest.requested_package_slug)?.name ??
-                currentRequest.requested_package_slug}
-            </p>
-          )}
-          {currentRequest.admin_response && <p className="mt-2">{currentRequest.admin_response}</p>}
-          {currentRequest.status === "pending" && (
-            <p className="mt-2 text-muted-foreground">
-              No changes will be made until Haider reviews it.
-            </p>
-          )}
-        </div>
-      )}
-      {!closed && currentRequest?.status !== "pending" && !requestsUnavailable && (
-        <form
-          className="mt-4 grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit("change_package");
-          }}
-        >
-          <label className="grid gap-1.5 text-sm font-medium">
-            Request a package change
-            <select
-              className={input}
-              required
-              value={requestedPackageSlug}
-              onChange={(event) => setRequestedPackageSlug(event.target.value)}
-            >
-              <option value="">Choose a package</option>
-              {packages
-                .filter((item) => item.id !== order.package_id)
-                .map((item) => (
-                  <option key={item.id} value={item.slug}>
-                    {item.name} · ${Number(item.final_price_usd).toFixed(2)} USD
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Details (optional)
-            <textarea
-              className={`${input} min-h-20 py-2`}
-              maxLength={1000}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Tell Haider what you’d like to change."
-            />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button className={button} disabled={busy || !requestedPackageSlug}>
-              {busy ? "Sending…" : "Request package change"}
-            </button>
-            <button
-              type="button"
-              className={quietButton}
-              disabled={busy}
-              onClick={() => void submit("cancel")}
-            >
-              Request cancellation
-            </button>
-          </div>
-        </form>
-      )}
-      {!closed && !currentRequest && requestsUnavailable && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          Package and cancellation requests are temporarily unavailable.
-        </p>
-      )}
-    </article>
   );
 }
 

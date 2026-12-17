@@ -1,7 +1,10 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
 import { getGuestOrder } from "@/lib/order.functions";
+import { getSupabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/order/$id")({
   head: () => ({
@@ -17,10 +20,72 @@ export const Route = createFileRoute("/order/$id")({
 function OrderReview() {
   const { id } = Route.useParams();
   const loadOrder = useServerFn(getGuestOrder);
-  const { data: order } = useSuspenseQuery({
-    queryKey: ["guest-order", id],
-    queryFn: () => loadOrder({ data: { id } }),
+  const sb = getSupabase();
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!sb) {
+      setSession(null);
+      return;
+    }
+    let active = true;
+    void sb.auth.getSession().then(({ data }) => {
+      if (active) setSession(data.session);
+    });
+    const { data } = sb.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, [sb]);
+
+  const {
+    data: order,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["guest-order", id, session?.access_token],
+    enabled: Boolean(session?.access_token),
+    queryFn: async () => {
+      if (!session?.access_token || !sb) return null;
+      const { error } = await sb.rpc("claim_guest_orders");
+      if (error) throw error;
+      return loadOrder({ data: { id, accessToken: session.access_token } });
+    },
   });
+
+  if (session === undefined || isLoading) {
+    return (
+      <p className="mx-auto max-w-xl px-4 py-16 text-sm text-muted-foreground">
+        Loading your order…
+      </p>
+    );
+  }
+  if (!session) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <h1 className="text-3xl font-bold">Sign in to view this order</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Orders are visible only to the client account they belong to.
+        </p>
+        <Link
+          to="/app"
+          className="mt-4 inline-flex h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+        >
+          Sign in to your portal
+        </Link>
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <p className="mx-auto max-w-xl px-4 py-16 text-sm text-destructive">
+        This order couldn't be loaded.
+      </p>
+    );
+  }
 
   if (!order) {
     return (

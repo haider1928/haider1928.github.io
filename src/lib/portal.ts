@@ -17,6 +17,7 @@ export type Timeline = { stages: Stage[] };
 
 export type ClientProject = {
   id: string;
+  order_id: string | null;
   client_email: string;
   title: string;
   summary: string;
@@ -35,6 +36,9 @@ export type ShowcaseItem = Pick<
 
 export type Order = {
   id: string;
+  user_id: string | null;
+  order_number: number;
+  display_id: string;
   created_at: string;
   email: string;
   contact_email: string;
@@ -44,16 +48,8 @@ export type Order = {
   brief_summary: string;
   package_id: string | null;
   quoted_amount_usd: number | null;
-  status:
-    | "draft"
-    | "review"
-    | "awaiting_payment"
-    | "in_progress"
-    | "delivered"
-    | "cancelled"
-    | "new"
-    | "accepted"
-    | "paid";
+  refund_to_settle: boolean;
+  status: import("./orders.domain").OrderStatus;
 };
 
 export type ClientOrderRequest = {
