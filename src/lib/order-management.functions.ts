@@ -29,7 +29,8 @@ async function getClientOrder(accessToken: string, orderId: string) {
   });
   const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
   const user = authData.user;
-  if (authError || !user?.email_confirmed_at) throw new Error("Your session expired. Sign in again.");
+  if (authError || !user?.email_confirmed_at)
+    throw new Error("Your session expired. Sign in again.");
 
   const { data: order, error } = await admin
     .from("orders")
@@ -60,6 +61,29 @@ export const acceptOrderQuote = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error) throw new Error("The quote couldn't be accepted.");
+    if (!updated) throw new Error("The order changed. Refresh and try again.");
+    return { ok: true };
+  });
+
+export const completeOrderReview = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ accessToken: z.string().min(1), orderId: z.uuid() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { admin, order } = await getClientOrder(data.accessToken, data.orderId);
+    if (order.status !== "review" || !isAllowedOrderTransition("review", "completed")) {
+      throw new Error("This order isn't waiting for your review.");
+    }
+
+    const { data: updated, error } = await admin
+      .from("orders")
+      .update({ status: "completed" })
+      .eq("id", order.id)
+      .eq("user_id", order.user_id)
+      .eq("status", "review")
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error("The review couldn't be saved.");
     if (!updated) throw new Error("The order changed. Refresh and try again.");
     return { ok: true };
   });
@@ -101,7 +125,8 @@ export const clientMarkPaymentToVerify = createServerFn({ method: "POST" })
     });
     const { data: authData, error: authError } = await admin.auth.getUser(data.accessToken);
     const user = authData.user;
-    if (authError || !user?.email_confirmed_at) throw new Error("Your session expired. Sign in again.");
+    if (authError || !user?.email_confirmed_at)
+      throw new Error("Your session expired. Sign in again.");
 
     const { data: payment, error } = await admin
       .from("payments")
@@ -109,7 +134,8 @@ export const clientMarkPaymentToVerify = createServerFn({ method: "POST" })
       .eq("id", data.paymentId)
       .maybeSingle();
     if (error) throw new Error("The payment couldn't be verified.");
-    if (!payment || payment.status !== "due") throw new Error("This payment isn't awaiting payment.");
+    if (!payment || payment.status !== "due")
+      throw new Error("This payment isn't awaiting payment.");
     const { data: order, error: orderError } = await admin
       .from("orders")
       .select("user_id,status")
@@ -174,7 +200,8 @@ export const setAdminOrderStatus = createServerFn({ method: "POST" })
         .eq("id", data.orderId)
         .maybeSingle();
       if (quoteError) throw new Error("The quote couldn't be checked.");
-      if (quote?.quoted_amount_usd == null) throw new Error("Set a quote before moving this order.");
+      if (quote?.quoted_amount_usd == null)
+        throw new Error("Set a quote before moving this order.");
     }
 
     const { data: updated, error } = await admin

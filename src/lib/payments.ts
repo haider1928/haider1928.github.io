@@ -8,6 +8,7 @@ export type Payment = {
   amount_usd: number;
   status: PaymentStatus;
   due_date: string | null;
+  was_refunded: boolean;
   provider: string;
   provider_ref: string | null;
   payment_url: string | null;

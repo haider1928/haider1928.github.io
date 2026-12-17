@@ -496,7 +496,7 @@ where projects.order_id is null
   and lower(trim(projects.client_email)) = unique_projects.email
   and unique_projects.email = orders.email;
 create unique index if not exists client_projects_one_per_order_idx
-  on public.client_projects(order_id) where order_id is not null;
+  on public.client_projects(order_id);
 
 alter table public.client_projects enable row level security;
 alter table public.orders enable row level security;
@@ -550,6 +550,7 @@ begin
   if new.status = 'cancelled' and old.status <> 'cancelled' then
     new.refund_to_settle := exists (
       select 1 from public.payments where order_id = old.id and status = 'paid'
+        and was_refunded = false
     );
   end if;
   return new;

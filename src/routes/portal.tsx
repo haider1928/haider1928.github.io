@@ -29,6 +29,7 @@ import { getSupabase } from "@/lib/supabase";
 import { useServerFn } from "@tanstack/react-start";
 import { createAuthenticatedOrder } from "@/lib/order.functions";
 import { contentQuery } from "@/lib/content";
+import { OrderCenteredClientPortal } from "@/components/portal/OrderCenteredClientPortal";
 
 export const Route = createFileRoute("/portal")({
   validateSearch: (
@@ -79,10 +80,12 @@ export function ClientPortal({
   buy,
   packageSlug,
   initialTab,
+  orderId,
 }: {
   buy: string | undefined;
   packageSlug: string | undefined;
   initialTab: string | undefined;
+  orderId?: string;
 }) {
   const sb = getSupabase();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -154,11 +157,12 @@ export function ClientPortal({
           Checking your account…
         </p>
       ) : session ? (
-        <PortalDashboard
+        <OrderCenteredClientPortal
           session={session}
           buy={buy}
           packageSlug={packageSlug}
           initialTab={initialTab}
+          orderId={orderId}
         />
       ) : (
         <SignIn onModeChange={setIntroKind} />

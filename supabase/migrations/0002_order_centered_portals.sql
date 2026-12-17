@@ -68,7 +68,7 @@ where projects.order_id is null
   and unique_projects.email = orders.email;
 
 create unique index if not exists client_projects_one_per_order_idx
-  on public.client_projects(order_id) where order_id is not null;
+  on public.client_projects(order_id);
 
 alter table public.payments add column if not exists due_date date;
 alter table public.payments add column if not exists was_refunded boolean not null default false;
@@ -111,7 +111,7 @@ begin
   if new.status = 'cancelled' and old.status <> 'cancelled' then
     new.refund_to_settle := exists (
       select 1 from public.payments
-      where order_id = old.id and status = 'paid'
+      where order_id = old.id and status = 'paid' and was_refunded = false
     );
   end if;
 

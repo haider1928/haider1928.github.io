@@ -301,7 +301,9 @@ export type GuestOrderView = {
 };
 
 export const getGuestOrder = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.uuid(), accessToken: z.string().min(1) }).parse(input),
+  )
   .handler(async ({ data }) => {
     const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
     const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -310,10 +312,13 @@ export const getGuestOrder = createServerFn({ method: "GET" })
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const { data: authData, error: authError } = await admin.auth.getUser(data.accessToken);
+    if (authError || !authData.user?.email_confirmed_at) return null;
     const { data: row } = await admin
       .from("orders")
       .select("id,contact_name,service_name,brief_summary,status,quoted_amount_usd")
       .eq("id", data.id)
+      .eq("user_id", authData.user.id)
       .maybeSingle();
     if (!row) return null;
     const { data: paymentRows } = await admin
