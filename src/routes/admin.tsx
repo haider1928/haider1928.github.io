@@ -10,6 +10,7 @@ import { ServiceCatalogManager } from "@/components/portal/ServiceCatalogManager
 import { PackageCatalogManager } from "@/components/portal/PackageCatalogManager";
 import { waLink } from "@/lib/content";
 import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/types";
+import { PortalTransition } from "@/components/portal/PortalTransition";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -47,50 +48,85 @@ function Admin() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [authAttempt, setAuthAttempt] = useState(0);
 
   useEffect(() => {
     if (!sb) return setReady(true);
-    sb.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setReady(true);
-    });
+    let active = true;
+    setReady(false);
+    setAuthFailed(false);
+    void sb.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setAuthFailed(true);
+          setReady(true);
+          return;
+        }
+        setSession(data.session);
+        setReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthFailed(true);
+        setReady(true);
+      });
     const { data } = sb.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      setAuthFailed(false);
+      setReady(true);
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });
-    return () => data.subscription.unsubscribe();
-  }, [sb]);
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, [authAttempt, sb]);
 
-  if (!isSupabaseConfigured || !sb)
-    return (
-      <Shell>
-        <p className="text-muted-foreground">
-          The database isn't connected yet. Follow SETUP.md to connect Supabase, then come back.
-        </p>
-      </Shell>
-    );
-  if (!ready)
-    return (
-      <Shell>
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </Shell>
-    );
-  if (session && passwordRecovery)
-    return <PasswordRecovery onComplete={() => setPasswordRecovery(false)} />;
-  if (!session) return <Login />;
+  const retryAuth = () => {
+    setReady(false);
+    setAuthFailed(false);
+    setAuthAttempt((attempt) => attempt + 1);
+  };
+
   return (
-    <AdminArea
-      email={session.user.email ?? ""}
-      name={String(session.user.user_metadata?.["full_name"] ?? "")}
-      content={{
-        catalog: <ServiceCatalogManager />,
-        packages: <PackageCatalogManager />,
-        quick: <ContentManager />,
-        artwork: <RepoArtworkManager />,
-      }}
+    <PortalTransition
+      kind="login"
+      loading={isSupabaseConfigured && Boolean(sb) && !ready}
+      failed={authFailed}
+      onRetry={retryAuth}
     >
-      <Dashboard />
-    </AdminArea>
+      {!isSupabaseConfigured || !sb ? (
+        <Shell>
+          <p className="text-muted-foreground">
+            The database isn't connected yet. Follow SETUP.md to connect Supabase, then come back.
+          </p>
+        </Shell>
+      ) : !ready ? (
+        <Shell>
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </Shell>
+      ) : session && passwordRecovery ? (
+        <PasswordRecovery onComplete={() => setPasswordRecovery(false)} />
+      ) : !session ? (
+        <Login />
+      ) : (
+        <AdminArea
+          email={session.user.email ?? ""}
+          name={String(session.user.user_metadata?.["full_name"] ?? "")}
+          content={{
+            catalog: <ServiceCatalogManager />,
+            packages: <PackageCatalogManager />,
+            quick: <ContentManager />,
+            artwork: <RepoArtworkManager />,
+          }}
+        >
+          <Dashboard />
+        </AdminArea>
+      )}
+    </PortalTransition>
   );
 }
 

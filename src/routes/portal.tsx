@@ -16,6 +16,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/site/BrandMark";
 import { PersistentAssistantChat } from "@/components/portal/Assistant";
+import { PortalTransition, type PortalIntroKind } from "@/components/portal/PortalTransition";
 import { WorkspaceShell, type WorkspaceNavItem } from "@/components/portal/WorkspaceShell";
 import { TimelineView } from "@/components/portal/Timeline";
 import { Button } from "@/components/ui/button";
@@ -85,6 +86,15 @@ export function ClientPortal({
 }) {
   const sb = getSupabase();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const [introKind, setIntroKind] = useState<PortalIntroKind>(
+    typeof window !== "undefined" && window.location.pathname === "/account"
+      ? "account"
+      : typeof window !== "undefined" && window.location.pathname === "/portal"
+        ? "login"
+        : "portal",
+  );
 
   useEffect(() => {
     if (!sb) {
@@ -93,45 +103,73 @@ export function ClientPortal({
     }
 
     let active = true;
-    void sb.auth.getSession().then(({ data, error }) => {
-      if (error) toast.error("Your sign-in status couldn't be checked.");
-      if (active) setSession(data.session);
-    });
+    setSession(undefined);
+    setAuthFailed(false);
+    void sb.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          toast.error("Your sign-in status couldn't be checked.");
+          setAuthFailed(true);
+          setSession(null);
+          return;
+        }
+        setSession(data.session);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthFailed(true);
+        setSession(null);
+      });
     const { data } = sb.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
+      setAuthFailed(false);
     });
     return () => {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [sb]);
+  }, [authAttempt, sb]);
 
-  if (!sb)
-    return (
-      <p className="mx-auto max-w-md px-4 py-20">
-        The client portal isn't connected yet. Please contact Haider for help.
-      </p>
-    );
-  if (session === undefined)
-    return (
-      <p className="mx-auto max-w-md px-4 py-20" role="status">
-        Checking your account…
-      </p>
-    );
-  return session ? (
-    <PortalDashboard
-      session={session}
-      buy={buy}
-      packageSlug={packageSlug}
-      initialTab={initialTab}
-    />
-  ) : (
-    <SignIn />
+  const retryAuth = () => {
+    setSession(undefined);
+    setAuthFailed(false);
+    setAuthAttempt((attempt) => attempt + 1);
+  };
+
+  return (
+    <PortalTransition
+      kind={introKind}
+      loading={Boolean(sb) && session === undefined}
+      failed={authFailed}
+      onRetry={retryAuth}
+    >
+      {!sb ? (
+        <p className="mx-auto max-w-md px-4 py-20">
+          The client portal isn't connected yet. Please contact Haider for help.
+        </p>
+      ) : session === undefined ? (
+        <p className="mx-auto max-w-md px-4 py-20" role="status">
+          Checking your account…
+        </p>
+      ) : session ? (
+        <PortalDashboard
+          session={session}
+          buy={buy}
+          packageSlug={packageSlug}
+          initialTab={initialTab}
+        />
+      ) : (
+        <SignIn onModeChange={setIntroKind} />
+      )}
+    </PortalTransition>
   );
 }
 
-function SignIn() {
+function SignIn({ onModeChange }: { onModeChange: (kind: PortalIntroKind) => void }) {
   const sb = getSupabase()!;
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
@@ -200,6 +238,21 @@ function SignIn() {
             </Button>
           ) : (
             <>
+              <div className="portal-auth-modes" role="group" aria-label="Account action">
+                {(["login", "register"] as const).map((nextMode) => (
+                  <button
+                    key={nextMode}
+                    type="button"
+                    aria-pressed={mode === nextMode}
+                    onClick={() => {
+                      setMode(nextMode);
+                      onModeChange(nextMode);
+                    }}
+                  >
+                    {nextMode === "login" ? "Log in" : "Create account"}
+                  </button>
+                ))}
+              </div>
               <Button
                 type="button"
                 variant="outline"

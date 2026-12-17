@@ -875,6 +875,33 @@ h1 {
   padding-inline: var(--space-8);
   padding-bottom: var(--space-8);
 }
+.portal-auth-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  padding: var(--space-1);
+}
+.portal-auth-modes button {
+  min-height: 2.5rem;
+  border-radius: calc(var(--radius-control) - 0.25rem);
+  color: var(--muted-foreground);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.portal-auth-modes button[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.portal-auth-modes button:hover {
+  color: var(--foreground);
+}
 .portal-auth-google {
   width: 100%;
   height: 3rem;
@@ -951,6 +978,250 @@ h1 {
 .portal-auth-reset {
   width: 100%;
   color: var(--muted-foreground);
+}
+
+.portal-transition {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--primary) 7%, transparent),
+      transparent 55%
+    ),
+    var(--background);
+  color: var(--foreground);
+  opacity: 1;
+  transition:
+    opacity var(--exit-duration) var(--ease-out),
+    filter var(--exit-duration) var(--ease-out);
+}
+.portal-transition::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 18%, transparent) 0.7px,
+    transparent 0.8px
+  );
+  background-size: 30px 30px;
+  content: "";
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 76%);
+  opacity: 0.18;
+  pointer-events: none;
+}
+.portal-transition--exiting {
+  filter: blur(7px);
+  opacity: 0;
+  pointer-events: none;
+}
+.portal-transition-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(100%, 60rem);
+  justify-items: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  text-align: center;
+}
+.portal-transition-art {
+  display: block;
+  width: min(94vw, 52rem);
+  max-height: 45svh;
+  overflow: visible;
+  aspect-ratio: 1.8;
+  margin-bottom: clamp(0.75rem, 3vh, 1.5rem);
+  filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--primary) 9%, transparent));
+}
+.portal-transition-sketch {
+  opacity: 0;
+  stroke: color-mix(in srgb, var(--foreground) 44%, transparent);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2;
+  animation: portal-sketch var(--sketch-duration) var(--ease-in-out) var(--sketch-delay) both;
+}
+.portal-transition-wire {
+  opacity: 0;
+  stroke: color-mix(in srgb, var(--primary) 80%, var(--foreground));
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.1;
+  animation: portal-wire var(--wire-duration) var(--ease-out) var(--wire-delay) both;
+}
+.portal-transition-wire path:nth-child(n + 3) {
+  stroke: color-mix(in srgb, var(--foreground) 45%, transparent);
+  stroke-width: 0.8;
+}
+.portal-transition-points {
+  fill: var(--primary);
+}
+.portal-transition-points circle {
+  opacity: 0;
+  transform: translate(var(--drift-x), var(--drift-y)) scale(0.2);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: portal-point var(--point-duration) var(--ease-out) var(--point-delay) both;
+}
+.portal-transition-title {
+  max-width: 15ch;
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 7.4vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-transform: none;
+}
+.portal-transition-word {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(6px);
+  animation: portal-word var(--copy-duration) var(--ease-out) var(--word-delay) both;
+}
+.portal-transition-subline {
+  max-width: 38ch;
+  margin: 1rem 0 0;
+  color: var(--muted-foreground);
+  font-size: clamp(0.95rem, 2.4vw, 1.125rem);
+  line-height: 1.55;
+  opacity: 0;
+  animation: portal-subline var(--copy-duration) var(--ease-out) var(--subtitle-delay) both;
+}
+.portal-transition--held .portal-transition-wire {
+  opacity: 0.85;
+  stroke-dashoffset: 0;
+  animation: portal-held-pulse 2.8s ease-in-out infinite;
+}
+.portal-transition--held .portal-transition-word,
+.portal-transition--held .portal-transition-subline {
+  opacity: 1;
+  filter: none;
+  animation: none;
+}
+.portal-transition-error {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 26rem;
+  margin-top: 1.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+}
+.portal-transition-retry {
+  min-height: 2.75rem;
+  border: var(--border-width) solid var(--primary);
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  padding: 0.625rem 1.25rem;
+  color: var(--primary-foreground);
+  font-size: var(--type-sm);
+  font-weight: 700;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.portal-transition-retry:hover {
+  background: transparent;
+  color: var(--primary);
+}
+.portal-transition--reduced {
+  animation: portal-fade-in var(--intro-duration) ease both;
+}
+.portal-transition--reduced .portal-transition-art {
+  display: none;
+}
+.portal-transition--reduced .portal-transition-word,
+.portal-transition--reduced .portal-transition-subline {
+  opacity: 1;
+  filter: none;
+  animation: none;
+}
+.portal-transition--reduced .portal-transition-error {
+  animation: portal-fade-in 180ms ease both;
+}
+@keyframes portal-point {
+  to {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+  }
+}
+@keyframes portal-sketch {
+  15% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0.15;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes portal-wire {
+  to {
+    opacity: 0.85;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes portal-word {
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes portal-subline {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes portal-held-pulse {
+  50% {
+    opacity: 0.56;
+  }
+}
+@keyframes portal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 380px) {
+  .portal-transition-content {
+    padding-inline: 1rem;
+  }
+  .portal-transition-art {
+    width: 100%;
+    max-height: 34svh;
+  }
+  .portal-transition-title {
+    font-size: clamp(1.85rem, 8vw, 2.5rem);
+  }
+  .portal-auth-header {
+    padding-inline: var(--space-4);
+  }
+  .portal-auth-content {
+    padding-inline: var(--space-4);
+  }
+}
+@media (max-height: 650px) {
+  .portal-transition-art {
+    max-height: 32svh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-transition:not(.portal-transition--reduced) {
+    transition-duration: 180ms;
+  }
+  .portal-transition--held .portal-transition-wire {
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .portal-auth-orb {
