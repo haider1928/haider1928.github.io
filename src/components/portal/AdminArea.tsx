@@ -112,6 +112,7 @@ export function AdminArea({
 }
 
 const blank: Omit<ClientProject, "id"> = {
+  order_id: null,
   client_email: "",
   title: "",
   summary: "",

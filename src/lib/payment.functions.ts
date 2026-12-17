@@ -11,7 +11,7 @@ export const createPaymentItem = createServerFn({ method: "POST" })
         title: z.string().trim().min(1).max(120),
         description: z.string().trim().max(1000).default(""),
         amountUsd: z.number().positive().max(1000000),
-        status: z.enum(["queued", "due"]).default("queued"),
+        dueDate: z.iso.date(),
         paymentUrl: z
           .union([z.literal(""), z.url()])
           .optional()
@@ -32,7 +32,8 @@ export const createPaymentItem = createServerFn({ method: "POST" })
       title: data.title,
       description: data.description,
       amount_usd: data.amountUsd,
-      status: data.status,
+      status: "due",
+      due_date: data.dueDate,
       provider: "manual-payoneer",
       provider_ref: data.providerRef || null,
       payment_url: data.paymentUrl || null,
@@ -48,7 +49,7 @@ export const setPaymentStatus = createServerFn({ method: "POST" })
       .object({
         token: z.string(),
         paymentId: z.string().uuid(),
-        status: z.enum(["queued", "due", "paid", "refunded"]),
+        status: z.enum(["due", "paid"]),
       })
       .parse(input),
   )

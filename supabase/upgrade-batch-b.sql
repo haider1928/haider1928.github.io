@@ -23,10 +23,12 @@ alter table public.client_order_requests enable row level security;
 revoke all on public.client_order_requests from anon;
 grant select, insert, update, delete on public.client_order_requests to authenticated;
 grant all on public.client_order_requests to service_role;
+revoke insert, update, delete on public.client_order_requests from authenticated;
+grant select on public.client_order_requests to authenticated;
 drop policy if exists client_order_requests_own_read on public.client_order_requests;
-create policy client_order_requests_own_read on public.client_order_requests for select to authenticated
-  using (user_id = auth.uid());
 drop policy if exists client_order_requests_admin_all on public.client_order_requests;
+create policy client_order_requests_own_read on public.client_order_requests for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
 create policy client_order_requests_admin_all on public.client_order_requests for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 drop trigger if exists set_updated_at on public.client_order_requests;
