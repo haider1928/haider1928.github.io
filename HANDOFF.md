@@ -1,53 +1,45 @@
-# Handoff for the next AI agent
+# App shell handoff
 
-Owner's request (Dec 2026): client portal + admin, AI service suggester with reference images, AI-built
-project timeline (stages -> subtasks, %), Gemini multi-key fallback, project showcase on home/portfolio,
-buy services, more categorised services, remove AI-slop look. Push to `main` (Cloudflare deploys it to
-haidermohsin.com). Do not rewrite git history (Lovable sync). Keep this file current.
+The current work is on branch `app-shell`; open a reviewed PR into `main`. Do not deploy from this branch, push directly to `main`, apply database migrations, or commit secrets. Cloudflare may deploy non-main branches, so use a safe preview process before merging.
 
-Notes: Cloudflare also builds non-main branches and runs `wrangler deploy`, so branches are NOT safe previews.
-The site's Supabase project is niddkmbgbhqjfpwrhviu.
+## What changed
 
-## Done
+- Replaced the `/app` and `/admin` marketing chrome with a responsive collapsible workspace sidebar and focused content areas.
+- Added client order details and package/cancellation requests, visible payment links, profile-name setup, admin order/payment confirmations, client selection for projects, and duplicate-safe order submissions.
+- Added per-user assistant conversations with owner checks, project context, rename/delete, and row-level policies. Public assistant conversations remain unsaved.
+- Added visible labels and contact-method validation; kept legitimate `Web Development` catalog content unchanged.
+- Added `supabase/manual-cleanup-test-data.sql` as a review-first cleanup script. No production rows were deleted.
 
-- [x] Client portal, admin, AI roadmap, assistant, orders (earlier agents)
-- [x] Dec 11: hero/header/footer/transition fixes, self-hosted fonts (public/fonts), focus rings and contrast
-- [x] Service art (src/components/site/service-art), new services and detail pages
-- [x] Package prices (PRICES in src/lib/seed.ts), case-study pages, Gemini fallback tests, rate limit
+## Production findings
 
-## Dec 12 (Part D)
+- The live Worker `haider1928-github-io` has bindings named `SUPABASE_URL` (plain text) and `SUPABASE_SERVICE_ROLE_KEY` (secret). Their values were not read or exposed. The code checks them through `process.env` at request time; the Worker uses `nodejs_compat` and a compatibility date that supports populating `process.env`.
+- The public database has `guest_chat_usage`, but does not have `assistant_conversations` or `assistant_messages`. Apply the migration below to enable persistent chat. The original “chat storage is not configured” response is emitted only when one of the runtime variables is absent; if it persists after deploying this branch, check the new log entry for the missing variable names.
+- The database currently contains one payment with the exact placeholder title `FUck u` and three `Web Development` orders with the same contact and identical brief, created within ten seconds. These are strong duplicate candidates, not proven test records; review the query output and confirm before adding their IDs to the cleanup transaction. One candidate has the placeholder payment attached.
 
-- [x] Category colour on service detail header and on portal/admin timeline rings; offer tickets; skills grouped
-      (src/lib/skills.ts); detail page entrance, hero shield follows a mouse.
-- Cloudflare built and deployed 1ba34ae successfully. The Supabase connector can now reach the project.
-- Checked Dec 12: supabase/upgrade-2026-12.sql and copy-2026-12-11.sql have NOT been run (no package has a price).
-- Not run at the time: tsc -b, vitest, vite build (agent had no packages). These were run in Part E.
+## Database changes to apply
 
-## Dec 12 (Part E)
+1. Do not rerun Batch B or the function-permission hardening migration; those are already applied.
+2. After those existing changes, review and manually apply `supabase/migrations/0001_app_shell_chat_storage.sql`. It adds the chat tables and RLS policies plus the order idempotency column/index.
+3. Do not apply `supabase/manual-cleanup-test-data.sql` until you have reviewed its read-only reports and confirmed the duplicate order IDs. Add only confirmed test-order IDs to `cleanup_order_ids`; the named placeholder payment is deleted by exact title.
 
-- [x] Mask temporary client passwords in the Admin Panel and document server-only Gemini environment variables in `.env.example`.
-- [x] `bun run typecheck`, `bun run test` (6 files, 20 tests), `bun run build`, and the Impeccable changed-UI detector passed.
-- [x] Read-only Supabase check: project is healthy; `hello@haidermohsin.com` is confirmed in Auth and on the admin allow-list. No production data or auth settings were changed.
-- Supabase security advisor warns about public execution of `is_admin()` and `showcase()` and disabled leaked-password protection. Review these settings before production account testing.
+No migration has been applied by this work.
 
-## Dec 12 (Part F)
+## Environment
 
-- [x] Replace starter single prices with editable USD estimates/ranges for Western markets. Exact client pricing remains admin-approved.
-- [x] Add an admin service catalog editor for services, categories, tiers, publishing/order and safe SVG upload/select from Supabase Storage.
-- [x] Add admin email-based password recovery, and update the unknown-route page to “Oops, you’re lost” with a homepage link.
-- [ ] Apply the generated catalog/storage migration to Supabase after reviewing the proposed price ranges.
+- No new secret values are required. The Worker binding names `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY_1` are present.
+- Keep the existing browser build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured. `wrangler.jsonc` keeps the public site variables in source and has `keep_vars: true`, so subsequent Wrangler deploys preserve dashboard-managed variables and secrets. Neither setting restores a value already removed before the config fix.
 
-## Waiting on owner
+## Validation and manual checks
 
-- Review the starter price ranges and package scope; update through `/admin` → **Service catalog** or rerun the generated upgrade if you want to restore the starter estimates.
-- Add `https://haidermohsin.com/admin` to Supabase Auth's allowed redirect URLs for password recovery.
-- Project screenshots: add files to public/projects/ and put their paths in projects.screenshots
-- GEMINI_API_KEYS secret; Supabase Google provider, email confirmation, URLs (redirect: https://haidermohsin.com/**)
-- Create the admin account
+- TypeScript check, production build, and all 27 tests pass. Changed-file ESLint passes; repository-wide ESLint remains blocked by 1,272 existing formatting errors and 12 warnings (primarily CRLF/Prettier issues).
+- Sign in as a client: confirm first-login name setup, switch between Home, Orders, Payments, Assistant, and Settings, and verify only linked orders/payments/roadmaps appear.
+- In Assistant, create, rename, delete, and revisit conversations; send a question and verify both messages persist after reload. Confirm another account cannot read or change the first account's conversations. Public `/assistant` remains unsaved.
+- Confirm Orders shows the package, price, details, date, status, roadmap, and request controls; submit the same guest order twice and verify there is only one saved order.
+- Confirm Payments shows `Pay now` only for due payments with a link, and that Overview's payment-ready notice appears for exactly those items.
+- Sign in as an admin: verify Inbox submissions and orders, selected services, project client dropdown, roadmap AI explanation, content forms, workspace switching, and confirmation dialogs before order/payment status changes.
+- Submit contact forms with email only and phone only; confirm a submission without either is rejected.
+- Inspect the cleanup report first. Run the cleanup transaction only after confirming the three duplicate candidates are test orders and adding their reviewed IDs.
 
-## Remaining
+## Not included
 
-- [ ] `npx tsc -b`, `npx vitest run`, `npx vite build` (no packages in the agent sandbox)
-- [ ] Look at the real pages at 1440px and 390px
-- [ ] Test sign-in, orders and admin with real accounts (there are no users yet)
-- [ ] Let clients change their temporary password; payment gateway; email on new order
+- The optional remaining Batch C order-context admin assistant was not added; the requested user-facing client assistant is project-aware.

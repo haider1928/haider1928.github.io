@@ -1,10 +1,19 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight, ExternalLink, LogOut } from "lucide-react";
+import {
+  ArrowRight,
+  CreditCard,
+  ExternalLink,
+  Home,
+  MessageSquare,
+  PackageOpen,
+  Settings,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AssistantChat } from "@/components/portal/Assistant";
+import { PersistentAssistantChat } from "@/components/portal/Assistant";
+import { WorkspaceShell, type WorkspaceNavItem } from "@/components/portal/WorkspaceShell";
 import { TimelineView } from "@/components/portal/Timeline";
 import type { ClientOrderRequest, ClientProject, Order } from "@/lib/portal";
 import { submitClientOrderRequest } from "@/lib/portal.functions";
@@ -26,19 +35,17 @@ export const Route = createFileRoute("/portal")({
 
 const input = "h-11 w-full rounded-md border border-input bg-card px-3 text-sm";
 const button =
-  "inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 const quietButton =
   "inline-flex h-10 items-center justify-center rounded-md border border-input px-3 text-sm font-semibold hover:bg-secondary";
-const tabs = [
-  ["overview", "Overview"],
-  ["orders", "Orders"],
-  ["roadmap", "Roadmap"],
-  ["services", "Plans & services"],
-  ["payments", "Payments"],
-  ["assistant", "Assistant"],
-  ["settings", "Settings"],
-] as const;
-type PortalTab = (typeof tabs)[number][0];
+const nav: WorkspaceNavItem[] = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "orders", label: "Orders", icon: PackageOpen },
+  { id: "payments", label: "Payments", icon: CreditCard },
+  { id: "assistant", label: "Assistant", icon: MessageSquare },
+  { id: "settings", label: "Settings", icon: Settings },
+];
+type PortalTab = (typeof nav)[number]["id"];
 type PortalPackage = {
   id: string;
   slug: string;
@@ -161,10 +168,10 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
   const queryClient = useQueryClient();
   const userId = session.user.id;
   const email = session.user.email ?? "";
-  const [activeTab, setActiveTab] = useState<PortalTab>("overview");
+  const [activeTab, setActiveTab] = useState<PortalTab>("home");
 
   useEffect(() => {
-    if (buy) setActiveTab("services");
+    if (buy) setActiveTab("orders");
   }, [buy]);
 
   const projects = useQuery({
@@ -249,6 +256,14 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
       return data;
     },
   });
+  const isAdmin = useQuery({
+    queryKey: ["workspace-admin", userId],
+    queryFn: async () => {
+      const { data, error } = await sb.rpc("is_admin");
+      if (error) throw error;
+      return data === true;
+    },
+  });
 
   useEffect(() => {
     if (!email) return;
@@ -272,195 +287,121 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
     };
   }, [email, queryClient, sb, userId]);
 
+  useEffect(() => {
+    if (profile.isSuccess && !profile.data?.full_name?.trim()) setActiveTab("settings");
+  }, [profile.data, profile.isSuccess]);
+
   const fullName = profile.data?.full_name?.trim();
-  const firstName = fullName ? fullName.split(/\s+/)[0] : "";
-  const displayName = firstName || email;
+  const displayName = fullName || "there";
   const allPayments = payments.data ?? [];
-  const duePayments = allPayments.filter((payment) => payment.status === "due");
+  const duePayments = allPayments.filter(
+    (payment) => payment.status === "due" && Boolean(payment.payment_url),
+  );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 md:py-12">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-extrabold">Your workspace</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Welcome back, {displayName}. Your work and next steps, all in one place.
-          </p>
-        </div>
-        <button className={quietButton} onClick={() => void sb.auth.signOut()}>
-          <LogOut className="mr-2 h-4 w-4" aria-hidden />
-          Sign out
-        </button>
-      </header>
-
-      <div className="mt-8 overflow-x-auto border-b border-border">
-        <div className="flex min-w-max gap-1" role="tablist" aria-label="Client workspace">
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              id={`portal-tab-${id}`}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              aria-controls={`portal-panel-${id}`}
-              onClick={() => setActiveTab(id)}
-              className={`min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors ${
-                activeTab === id
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <WorkspaceShell
+      title={nav.find((item) => item.id === activeTab)?.label ?? "Home"}
+      name={fullName ?? ""}
+      email={email}
+      nav={nav}
+      active={activeTab}
+      onNavigate={(id) => setActiveTab(id as PortalTab)}
+      onSignOut={() => void sb.auth.signOut()}
+      switchTo={isAdmin.data ? { label: "Admin workspace", href: "/admin" } : undefined}
+    >
       <div
-        id={`portal-panel-${activeTab}`}
-        role="tabpanel"
-        aria-labelledby={`portal-tab-${activeTab}`}
-        className="pt-8"
+        className={`h-full min-h-0 ${activeTab === "assistant" ? "overflow-hidden" : "overflow-y-auto"}`}
       >
-        {activeTab === "overview" && (
-          <section className="grid gap-10 lg:grid-cols-[1.4fr_0.8fr]">
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-2xl font-bold">Projects</h2>
-                <button className={quietButton} onClick={() => setActiveTab("roadmap")}>
-                  Open roadmap <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
-                </button>
-              </div>
-              <ProjectSummary
-                projects={projects.data ?? []}
-                loading={projects.isLoading}
-                error={projects.isError}
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-2xl font-bold">Recent orders</h2>
-                <button className={quietButton} onClick={() => setActiveTab("orders")}>
-                  View orders <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
-                </button>
-              </div>
-              <OrderSummary
-                orders={orders.data ?? []}
-                loading={orders.isLoading}
-                error={orders.isError}
-              />
-              {duePayments.length > 0 && (
-                <button
-                  className="mt-5 w-full rounded-md border border-primary/40 bg-primary/5 p-4 text-left hover:border-primary"
-                  onClick={() => setActiveTab("payments")}
-                >
-                  <span className="block font-semibold">
-                    {duePayments.length} payment{duePayments.length === 1 ? "" : "s"} ready
-                  </span>
-                  <span className="mt-1 block text-sm text-muted-foreground">
-                    Review payment details and continue securely.
-                  </span>
-                </button>
-              )}
+        {activeTab === "home" && (
+          <section className="mx-auto max-w-6xl space-y-8 px-5 py-7 md:px-8">
+            <header>
+              <h2 className="text-xl font-semibold tracking-tight">Your workspace</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Welcome back, {displayName}. Here’s the latest on your work.
+              </p>
+            </header>
+            {!fullName && (
+              <p className="border border-border bg-secondary/50 p-4 text-sm">
+                Add your full name in Settings to personalize your workspace.
+              </p>
+            )}
+            <div className="grid gap-8 lg:grid-cols-2">
+              <section>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold">Projects</h3>
+                  <button className={quietButton} onClick={() => setActiveTab("orders")}>
+                    Orders & roadmaps <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+                <ProjectSummary
+                  projects={projects.data ?? []}
+                  loading={projects.isLoading}
+                  error={projects.isError}
+                />
+              </section>
+              <section>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold">Recent orders</h3>
+                  <button className={quietButton} onClick={() => setActiveTab("orders")}>
+                    View orders <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+                <OrderSummary
+                  orders={orders.data ?? []}
+                  loading={orders.isLoading}
+                  error={orders.isError}
+                />
+                {duePayments.length > 0 && (
+                  <button
+                    className="mt-5 w-full rounded-md border border-primary/40 bg-primary/5 p-4 text-left hover:border-primary"
+                    onClick={() => setActiveTab("payments")}
+                  >
+                    <span className="block font-semibold">
+                      {duePayments.length} payment{duePayments.length === 1 ? "" : "s"} ready to pay
+                    </span>
+                    <span className="mt-1 block text-sm text-muted-foreground">
+                      Payment links are available in Payments.
+                    </span>
+                  </button>
+                )}
+              </section>
             </div>
           </section>
         )}
-
         {activeTab === "orders" && (
-          <section>
+          <section className="mx-auto max-w-6xl px-5 py-7 md:px-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-bold">Orders</h2>
+                <h2 className="text-xl font-semibold tracking-tight">Orders</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Requests and confirmed work linked to your account.
+                  Package, price, status, roadmap and change requests.
                 </p>
               </div>
-              <Link to="/services" className={button}>
-                Browse services
-              </Link>
-            </div>
-            <OrderList
-              orders={orders.data ?? []}
-              loading={orders.isLoading}
-              error={orders.isError}
-            />
-          </section>
-        )}
-
-        {activeTab === "roadmap" && (
-          <section>
-            <h2 className="text-2xl font-bold">Project roadmap</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Published progress updates appear here as Haider shares them.
-            </p>
-            <ProjectRoadmaps
-              projects={projects.data ?? []}
-              loading={projects.isLoading}
-              error={projects.isError}
-            />
-          </section>
-        )}
-
-        {activeTab === "services" && (
-          <section className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <h2 className="text-2xl font-bold">Plans & services</h2>
-              <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-                Request a package change or cancellation for an order. Haider reviews each request
-                before any scope, price, payment or order status changes.
-              </p>
-              {buy && (
-                <p className="mt-3 text-sm text-primary">
-                  You were looking at {buy}. Choose a package below or browse the full catalog.
-                </p>
-              )}
-              <Link to="/packages" className={`${button} mt-5`}>
+              <Link to="/packages" className={button}>
                 Browse packages <ExternalLink className="ml-2 h-4 w-4" aria-hidden />
               </Link>
             </div>
-            <section>
-              <h3 className="text-lg font-bold">Your active orders</h3>
-              {orders.isError && (
-                <p className="mt-4 text-sm text-destructive">Orders couldn't be loaded.</p>
-              )}
-              {orders.isLoading && (
-                <p className="mt-4 text-sm text-muted-foreground">Loading your orders…</p>
-              )}
-              {requests.isError && (
-                <p className="mt-4 text-sm text-destructive">
-                  Request tools aren't ready yet. The site owner needs to apply the Batch B Supabase
-                  migration.
-                </p>
-              )}
-              {!orders.isLoading && !orders.isError && !orders.data?.length && (
-                <p className="mt-4 text-sm text-muted-foreground">
-                  You don’t have an order yet. Browse services to get started.
-                </p>
-              )}
-              <div className="mt-4 grid gap-4">
-                {(orders.data ?? []).map((order) => (
-                  <OrderServiceActions
-                    key={order.id}
-                    order={order}
-                    packages={packages.data ?? []}
-                    requests={(requests.data ?? []).filter(
-                      (request) => request.order_id === order.id,
-                    )}
-                    accessToken={session.access_token}
-                    requestsUnavailable={requests.isError}
-                    onSubmitted={() => {
-                      void requests.refetch();
-                    }}
-                  />
-                ))}
-              </div>
-            </section>
+            {buy && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                You were looking at {buy}. Browse available packages or ask a question in Assistant.
+              </p>
+            )}
+            <OrderList
+              orders={orders.data ?? []}
+              projects={projects.data ?? []}
+              packages={packages.data ?? []}
+              requests={requests.data ?? []}
+              accessToken={session.access_token}
+              requestsUnavailable={requests.isError}
+              loading={orders.isLoading}
+              error={orders.isError}
+              onSubmitted={() => void requests.refetch()}
+            />
           </section>
         )}
-
         {activeTab === "payments" && (
-          <section>
-            <h2 className="text-2xl font-bold">Payments</h2>
+          <section className="mx-auto max-w-6xl px-5 py-7 md:px-8">
+            <h2 className="text-xl font-semibold tracking-tight">Payments</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Payment status is confirmed by Haider or the payment provider, never by a return link.
             </p>
@@ -471,22 +412,22 @@ function PortalDashboard({ session, buy }: { session: Session; buy: string | und
             />
           </section>
         )}
-
-        <div hidden={activeTab !== "assistant"}>
-          <AssistantChat authenticatedAccessToken={session.access_token} embedded />
-        </div>
-
+        {activeTab === "assistant" && (
+          <PersistentAssistantChat userId={userId} accessToken={session.access_token} />
+        )}
         {activeTab === "settings" && (
-          <ProfileSettings
-            userId={userId}
-            email={email}
-            name={profile.data?.full_name ?? ""}
-            loading={profile.isLoading}
-            error={profile.isError}
-          />
+          <div className="mx-auto max-w-6xl px-5 py-7 md:px-8">
+            <ProfileSettings
+              userId={userId}
+              email={email}
+              name={profile.data?.full_name ?? ""}
+              loading={profile.isLoading}
+              error={profile.isError}
+            />
+          </div>
         )}
       </div>
-    </main>
+    </WorkspaceShell>
   );
 }
 
@@ -563,13 +504,33 @@ function OrderSummary({
 
 function OrderList({
   orders,
+  projects,
+  packages,
+  requests,
+  accessToken,
+  requestsUnavailable,
   loading,
   error,
+  onSubmitted,
 }: {
   orders: Order[];
+  projects: ClientProject[];
+  packages: PortalPackage[];
+  requests: ClientOrderRequest[];
+  accessToken: string;
+  requestsUnavailable: boolean;
   loading: boolean;
   error: boolean;
+  onSubmitted: () => void;
 }) {
+  const [selectedId, setSelectedId] = useState("");
+  useEffect(() => {
+    if (!orders.some((order) => order.id === selectedId)) {
+      setSelectedId(orders[0]?.id ?? "");
+    }
+  }, [orders, selectedId]);
+  const selectedOrder = orders.find((order) => order.id === selectedId);
+
   if (loading) return <p className="mt-6 text-sm text-muted-foreground">Loading your orders…</p>;
   if (error)
     return (
@@ -588,30 +549,100 @@ function OrderList({
       </p>
     );
   return (
-    <ul className="mt-6 grid gap-3">
-      {orders.map((order) => (
-        <li
-          key={order.id}
-          className="surface grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-start"
-        >
-          <div>
-            <h3 className="font-semibold">{order.service_name || "Service request"}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Requested {new Date(order.created_at).toLocaleDateString()} ·{" "}
-              {order.status.replaceAll("_", " ")}
-            </p>
-            {(order.brief_summary || order.note) && (
-              <p className="mt-3 whitespace-pre-wrap text-sm">
-                {order.brief_summary || order.note}
-              </p>
+    <div className="mt-6 grid gap-7 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <ul className="grid content-start gap-1">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <button
+              type="button"
+              aria-current={selectedId === order.id ? "page" : undefined}
+              onClick={() => setSelectedId(order.id)}
+              className={`w-full rounded-md border p-3 text-left transition-colors ${
+                selectedId === order.id
+                  ? "border-primary/50 bg-secondary/60"
+                  : "border-transparent hover:bg-secondary/40"
+              }`}
+            >
+              <span className="block truncate text-sm font-semibold">
+                {order.service_name || "Service request"}
+              </span>
+              <span className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span>{new Date(order.created_at).toLocaleDateString()}</span>
+                <span className="capitalize">{order.status.replaceAll("_", " ")}</span>
+              </span>
+              {order.quoted_amount_usd != null && (
+                <span className="mt-2 block text-sm font-medium">
+                  ${Number(order.quoted_amount_usd).toFixed(2)} USD
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {selectedOrder ? (
+        <article className="min-w-0">
+          <header className="border-b border-border pb-4">
+            <h3 className="text-xl font-semibold tracking-tight">
+              {selectedOrder.package_id ? "Package" : "Service"}:{" "}
+              {selectedOrder.service_name || "Service request"}
+            </h3>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Price</dt>
+                <dd className="mt-1 font-medium">
+                  {selectedOrder.quoted_amount_usd == null
+                    ? "To be confirmed"
+                    : `$${Number(selectedOrder.quoted_amount_usd).toFixed(2)} USD`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Status</dt>
+                <dd className="mt-1 capitalize">{selectedOrder.status.replaceAll("_", " ")}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Requested</dt>
+                <dd className="mt-1">{new Date(selectedOrder.created_at).toLocaleDateString()}</dd>
+              </div>
+            </dl>
+            {(selectedOrder.brief_summary || selectedOrder.note) && (
+              <div className="mt-4">
+                <h4 className="text-sm font-semibold">Details</h4>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                  {selectedOrder.brief_summary || selectedOrder.note}
+                </p>
+              </div>
             )}
+          </header>
+          <div className="grid gap-8 py-5">
+            <section>
+              <h4 className="text-base font-semibold">Package and order requests</h4>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Haider reviews package changes and cancellations before changing scope or status.
+              </p>
+              <div className="mt-3">
+                <OrderServiceActions
+                  order={selectedOrder}
+                  packages={packages}
+                  requests={requests.filter((request) => request.order_id === selectedOrder.id)}
+                  accessToken={accessToken}
+                  requestsUnavailable={requestsUnavailable}
+                  onSubmitted={onSubmitted}
+                />
+              </div>
+            </section>
+            <section>
+              <h4 className="text-base font-semibold">Project roadmaps</h4>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Roadmaps currently linked to your account.
+              </p>
+              <ProjectRoadmaps projects={projects} loading={false} error={false} />
+            </section>
           </div>
-          {order.quoted_amount_usd !== null && order.quoted_amount_usd !== undefined && (
-            <strong className="text-sm">${Number(order.quoted_amount_usd).toFixed(2)} USD</strong>
-          )}
-        </li>
-      ))}
-    </ul>
+        </article>
+      ) : (
+        <p className="py-6 text-sm text-muted-foreground">Select an order to view its details.</p>
+      )}
+    </div>
   );
 }
 
@@ -841,7 +872,7 @@ function PaymentList({
                 rel="noopener noreferrer"
                 className={`${button} mt-3`}
               >
-                Pay securely <ExternalLink className="ml-2 h-4 w-4" aria-hidden />
+                Pay now <ExternalLink className="ml-2 h-4 w-4" aria-hidden />
               </a>
             )}
           </div>
@@ -887,9 +918,13 @@ function ProfileSettings({
 
   return (
     <section className="max-w-xl">
-      <h2 className="text-2xl font-bold">Account settings</h2>
+      <h2 className="text-xl font-semibold tracking-tight">
+        {name.trim() ? "Account settings" : "Set up your profile"}
+      </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Update how your name appears in the client workspace.
+        {name.trim()
+          ? "Update how your name appears in the client workspace."
+          : "Add your full name to finish setting up your client workspace."}
       </p>
       {error && <p className="mt-5 text-sm text-destructive">Your profile couldn't be loaded.</p>}
       {loading ? (
@@ -901,6 +936,8 @@ function ProfileSettings({
             <input
               className={input}
               maxLength={100}
+              autoComplete="name"
+              required
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
             />

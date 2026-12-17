@@ -11,11 +11,19 @@ projects should use only the upgrade SQL for work not already applied. If
 `supabase/upgrade-batch-b.sql` has been run, do not run it again; the client portal's tables and
 policies are already part of that schema.
 
+For persistent client assistant history and duplicate-safe guest orders, review and apply
+`supabase/migrations/0001_app_shell_chat_storage.sql` after the existing Batch B and function-ACL
+migrations. Do not apply it automatically; no migration is run by this repository's build.
+`supabase/setup.sql` contains the same schema for a new project.
+
 ## Admin and client access
 
 - Admin role is assigned only to confirmed accounts whose email is in `public.admin_emails`.
 - Create or invite client accounts from the hidden `/admin` page.
 - `/app` is the canonical client workspace. `/portal` remains a compatibility route.
+- Assistant conversations are saved per authenticated user; the public `/assistant` page is
+  intentionally unsaved. The private chat migration enables row-level security on conversations
+  and messages.
 - Never grant admin through signup metadata or a browser-side role selector.
 
 ## Editing site content

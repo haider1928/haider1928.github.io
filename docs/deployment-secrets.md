@@ -19,6 +19,11 @@ In **Project Settings → API**:
 - Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as Cloudflare Worker runtime values; the
   service-role key must be stored as a secret.
 
+The existing production database already has Batch B and function-ACL hardening. For persistent
+client chat and guest-order idempotency, review and manually apply
+`supabase/migrations/0001_app_shell_chat_storage.sql` after those migrations. Never rerun
+`supabase/upgrade-batch-b.sql`; builds do not execute SQL.
+
 In **Authentication → URL Configuration**:
 
 - Site URL: `https://haidermohsin.com`
@@ -47,21 +52,21 @@ created. Do not grant admin access from the browser.
 
 In **Workers & Pages → haider1928-github-io → Settings → Variables and Secrets**, add:
 
-| Name | Cloudflare setting | Source / use |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | Build variable | Supabase Project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Build variable | Supabase public publishable/anon key |
-| `VITE_TURNSTILE_SITE_KEY` | Build variable | Public Turnstile site key |
-| `SUPABASE_URL` | Runtime variable | Same Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Runtime secret | Supabase service-role/secret key; server only |
-| `TURNSTILE_SECRET_KEY` | Runtime secret | Turnstile secret key; server verification |
-| `RATE_LIMIT_SALT` | Runtime secret | Long random value used to hash visitor identifiers |
-| `SITE_URL` | Runtime variable | `https://haidermohsin.com` |
-| `GEMINI_API_KEYS` | Runtime secret | Comma-separated Gemini API keys; or use numbered `GEMINI_API_KEY_1`–`GEMINI_API_KEY_8` secrets |
-| `GEMINI_MODEL` | Runtime variable (optional) | Model override; the app has fallbacks |
-| `RESEND_API_KEY` | Runtime secret | Resend API key for order/claim messages |
-| `NOTIFY_EMAIL_FROM` | Runtime variable | Verified sender, e.g. `Website <notifications@haidermohsin.com>` |
-| `NOTIFY_EMAIL_TO` | Runtime variable | Inbox for new order notifications |
+| Name                            | Cloudflare setting          | Source / use                                                                                   |
+| ------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | Build variable              | Supabase Project URL                                                                           |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Build variable              | Supabase public publishable/anon key                                                           |
+| `VITE_TURNSTILE_SITE_KEY`       | Build variable              | Public Turnstile site key                                                                      |
+| `SUPABASE_URL`                  | Runtime variable            | Same Supabase project URL                                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Runtime secret              | Supabase service-role/secret key; server only                                                  |
+| `TURNSTILE_SECRET_KEY`          | Runtime secret              | Turnstile secret key; server verification                                                      |
+| `RATE_LIMIT_SALT`               | Runtime secret              | Long random value used to hash visitor identifiers                                             |
+| `SITE_URL`                      | Runtime variable            | `https://haidermohsin.com`                                                                     |
+| `GEMINI_API_KEYS`               | Runtime secret              | Comma-separated Gemini API keys; or use numbered `GEMINI_API_KEY_1`–`GEMINI_API_KEY_8` secrets |
+| `GEMINI_MODEL`                  | Runtime variable (optional) | Model override; the app has fallbacks                                                          |
+| `RESEND_API_KEY`                | Runtime secret              | Resend API key for order/claim messages                                                        |
+| `NOTIFY_EMAIL_FROM`             | Runtime variable            | Verified sender, e.g. `Website <notifications@haidermohsin.com>`                               |
+| `NOTIFY_EMAIL_TO`               | Runtime variable            | Inbox for new order notifications                                                              |
 
 The root `wrangler.jsonc` declares the shared production variables and sets `keep_vars: true`,
 so Wrangler deploys keep dashboard-managed variables that are not declared in the file. Secrets
@@ -75,6 +80,15 @@ intend to use.
 The Turnstile site key is public and is baked into the client build. The secret key is server-only.
 Guest checkout now fails closed if the server secret or a valid token is missing. Rebuild and deploy
 after changing build variables; runtime secrets can be updated independently.
+
+The chat-storage error is guarded at request time by `SUPABASE_URL` (with
+`VITE_SUPABASE_URL` as a fallback) and `SUPABASE_SERVICE_ROLE_KEY`. Both are read by server handlers
+at runtime; `guest_chat_usage` and `consume_guest_chat_message` are used later for guest allowance,
+not for that configuration guard. The persistent client chat additionally needs the
+`assistant_conversations` and `assistant_messages` tables from the migration above. If the error
+remains after deploy, verify the Worker runtime variable and secret still exist; `keep_vars: true`
+preserves dashboard-managed values but cannot restore one deleted by an earlier deploy. Server logs
+identify missing variable names only and never print secret values.
 
 ## 3. Turnstile
 

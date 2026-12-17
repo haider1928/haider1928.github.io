@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -186,6 +187,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const isWorkspace = ["/app", "/portal", "/admin"].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -196,12 +201,12 @@ function RootComponent() {
         >
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main" className="min-h-[70vh]">
+        {!isWorkspace && <SiteHeader />}
+        <main id="main" className={isWorkspace ? "min-h-0" : "min-h-[70vh]"}>
           <Outlet />
         </main>
-        <SiteFooter />
-        <PurposeDialog />
+        {!isWorkspace && <SiteFooter />}
+        {!isWorkspace && <PurposeDialog />}
         <Toaster />
       </VisitorProvider>
     </QueryClientProvider>

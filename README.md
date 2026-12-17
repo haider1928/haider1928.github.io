@@ -28,3 +28,7 @@ for Supabase Auth, secrets, email, Turnstile, Gemini, and launch checks.
 
 `supabase/setup.sql` and the upgrade SQL files are generated from `src/lib/seed.ts` and
 `scripts/gen-sql.ts`. Edit those sources, then run `bun scripts/gen-sql.ts`.
+
+The client workspace stores assistant conversations in Supabase. Existing databases need the
+unapplied `supabase/migrations/0001_app_shell_chat_storage.sql` migration; review `HANDOFF.md` and
+`SETUP.md` before applying it. Public `/assistant` conversations remain unsaved.

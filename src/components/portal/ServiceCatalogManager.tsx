@@ -416,34 +416,36 @@ export function ServiceCatalogManager() {
         <details className="surface mt-5 p-4">
           <summary className="cursor-pointer text-sm font-semibold">Manage categories</summary>
           <div className="mt-3 grid gap-3">
-            <select
-              className={field}
-              aria-label="Choose category to edit"
-              value={categoryDraft?.slug ?? ""}
-              onChange={(event) => {
-                const category = categories.find((item) => item.slug === event.target.value);
-                setCategoryDraft(
-                  category
-                    ? { ...category }
-                    : {
-                        slug: "",
-                        name: "",
-                        description: "",
-                        icon: "code",
-                        sort_order: categories.length,
-                        published: true,
-                      },
-                );
-              }}
-            >
-              <option value="">Choose a category</option>
-              {categories.map((category) => (
-                <option key={category.slug} value={category.slug}>
-                  {category.name}
-                </option>
-              ))}
-              <option value="__new">Add a category</option>
-            </select>
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              Category to edit
+              <select
+                className={field}
+                value={categoryDraft?.slug ?? ""}
+                onChange={(event) => {
+                  const category = categories.find((item) => item.slug === event.target.value);
+                  setCategoryDraft(
+                    category
+                      ? { ...category }
+                      : {
+                          slug: "",
+                          name: "",
+                          description: "",
+                          icon: "code",
+                          sort_order: categories.length,
+                          published: true,
+                        },
+                  );
+                }}
+              >
+                <option value="">Choose a category</option>
+                {categories.map((category) => (
+                  <option key={category.slug} value={category.slug}>
+                    {category.name}
+                  </option>
+                ))}
+                <option value="__new">Add a category</option>
+              </select>
+            </label>
             {categoryDraft && (
               <>
                 <label className="grid gap-1 text-xs text-muted-foreground">
@@ -529,7 +531,7 @@ export function ServiceCatalogManager() {
           <button
             type="button"
             disabled={saving || loading}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             onClick={() => void saveService()}
           >
             <Save className="h-4 w-4" /> {saving ? "Saving…" : "Save service"}
@@ -658,7 +660,7 @@ export function ServiceCatalogManager() {
             <button
               type="button"
               disabled={seedingArt || uploading}
-              className="inline-flex min-h-10 w-fit items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-secondary disabled:opacity-60"
+              className="inline-flex min-h-10 w-fit items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-secondary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               onClick={() => void uploadBuiltInArtwork()}
             >
               <ImageUp className="h-4 w-4" />
@@ -843,7 +845,7 @@ export function ServiceCatalogManager() {
           <button
             type="button"
             disabled={saving || loading}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             onClick={() => void saveService()}
           >
             <Save className="h-4 w-4" /> {saving ? "Saving…" : "Save changes"}

@@ -18,7 +18,10 @@ const bucket = "service-artwork";
 const artworkPrefix = "repo_artwork:";
 
 function repoFileSlug(name: string) {
-  return name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 export function RepoArtworkManager() {
@@ -44,7 +47,8 @@ export function RepoArtworkManager() {
           sb.from("site_settings").select("key,value").like("key", `${artworkPrefix}%`),
         ]);
         if (!active) return;
-        if (assetResult.error) toast.error(`Could not load SVG assets: ${assetResult.error.message}`);
+        if (assetResult.error)
+          toast.error(`Could not load SVG assets: ${assetResult.error.message}`);
         else
           setAssets(
             (assetResult.data ?? [])
@@ -55,7 +59,9 @@ export function RepoArtworkManager() {
               })),
           );
         if (settingsResult.error)
-          toast.error(`Could not load repository artwork settings: ${settingsResult.error.message}`);
+          toast.error(
+            `Could not load repository artwork settings: ${settingsResult.error.message}`,
+          );
         else {
           const saved = Object.fromEntries(
             (settingsResult.data ?? []).map((row) => [
@@ -84,10 +90,10 @@ export function RepoArtworkManager() {
   const repos = reposQuery.data ?? [];
   const candidateNames = useMemo(
     () =>
-      repos
+      (reposQuery.data ?? [])
         .map((repo) => repo.name)
         .filter((name) => REPO_THUMBNAIL_NAMES.includes(name) && !drafts[name]),
-    [drafts, repos],
+    [drafts, reposQuery.data],
   );
 
   const saveArtwork = async (name: string) => {
@@ -130,7 +136,9 @@ export function RepoArtworkManager() {
       setDrafts((current) => ({ ...current, [name]: url }));
       toast.success(`SVG uploaded. Save ${name} to publish the change.`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : `The SVG for ${name} could not be uploaded.`);
+      toast.error(
+        error instanceof Error ? error.message : `The SVG for ${name} could not be uploaded.`,
+      );
     } finally {
       setUploading("");
     }
@@ -141,7 +149,11 @@ export function RepoArtworkManager() {
       toast.info("Every matching GitHub repository already has uploaded artwork.");
       return;
     }
-    if (!window.confirm(`Upload the built-in diagrams for ${candidateNames.length} repositories to Supabase Storage?`))
+    if (
+      !window.confirm(
+        `Upload the built-in diagrams for ${candidateNames.length} repositories to Supabase Storage?`,
+      )
+    )
       return;
     setUploading("built-in");
     for (const name of candidateNames) {
@@ -182,16 +194,21 @@ export function RepoArtworkManager() {
         <div>
           <h2 className="text-xl font-semibold">GitHub repository artwork</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Choose a saved SVG or upload a replacement. Changes are published to the Projects page after saving.
+            Choose a saved SVG or upload a replacement. Changes are published to the Projects page
+            after saving.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void uploadBuiltInArtwork()}
           disabled={loading || uploading !== "" || candidateNames.length === 0}
-          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
         >
-          {uploading === "built-in" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageUp className="h-4 w-4" />}
+          {uploading === "built-in" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ImageUp className="h-4 w-4" />
+          )}
           Upload built-in diagrams
         </button>
       </div>
@@ -205,7 +222,9 @@ export function RepoArtworkManager() {
           GitHub repositories could not be loaded: {reposQuery.error.message}
         </p>
       ) : repos.length === 0 ? (
-        <p className="py-8 text-sm text-muted-foreground">No public repositories were found for {githubUser}.</p>
+        <p className="py-8 text-sm text-muted-foreground">
+          No public repositories were found for {githubUser}.
+        </p>
       ) : (
         <div className="divide-y divide-border">
           {repos.map((repo) => {
@@ -228,24 +247,28 @@ export function RepoArtworkManager() {
                       View repository
                     </a>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{repo.description || "No description yet."}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label={`Artwork for ${repo.name}`}
-                      className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-                      value={value}
-                      onChange={(event) =>
-                        setDrafts((current) => ({ ...current, [repo.name]: event.target.value }))
-                      }
-                    >
-                      <option value="">Use built-in diagram when available</option>
-                      {assets.map((asset) => (
-                        <option key={asset.name} value={asset.url}>
-                          {asset.name}
-                        </option>
-                      ))}
-                      {value && !selectedAsset && <option value={value}>Current artwork</option>}
-                    </select>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {repo.description || "No description yet."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">
+                      Artwork for {repo.name}
+                      <select
+                        className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                        value={value}
+                        onChange={(event) =>
+                          setDrafts((current) => ({ ...current, [repo.name]: event.target.value }))
+                        }
+                      >
+                        <option value="">Use built-in diagram when available</option>
+                        {assets.map((asset) => (
+                          <option key={asset.name} value={asset.url}>
+                            {asset.name}
+                          </option>
+                        ))}
+                        {value && !selectedAsset && <option value={value}>Current artwork</option>}
+                      </select>
+                    </label>
                     <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm">
                       {uploading === repo.name ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -268,10 +291,16 @@ export function RepoArtworkManager() {
                     <button
                       type="button"
                       onClick={() => void saveArtwork(repo.name)}
-                      disabled={saving !== "" || uploading !== "" || value === (artwork[repo.name] ?? "")}
-                      className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                      disabled={
+                        saving !== "" || uploading !== "" || value === (artwork[repo.name] ?? "")
+                      }
+                      className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                     >
-                      {saving === repo.name ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                      {saving === repo.name ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
                       Save
                     </button>
                   </div>
