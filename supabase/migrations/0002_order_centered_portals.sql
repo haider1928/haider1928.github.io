@@ -33,6 +33,7 @@ update public.orders
 set status = case status
   when 'new' then 'requested'
   when 'draft' then 'requested'
+  when 'review' then 'requested'
   when 'paid' then 'in_progress'
   when 'delivered' then 'completed'
   else status
@@ -42,6 +43,7 @@ alter table public.orders add constraint orders_status_check
     'requested','quoted','accepted','awaiting_payment','in_progress',
     'review','completed','cancelled'
   ));
+alter table public.orders alter column status set default 'requested';
 
 alter table public.client_projects
   add column if not exists order_id uuid references public.orders(id) on delete set null;

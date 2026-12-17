@@ -26,6 +26,10 @@ export function isAllowedOrderTransition(from: OrderStatus, to: OrderStatus): bo
   return transitions[from].includes(to);
 }
 
+export function allowedOrderTransitions(from: OrderStatus): readonly OrderStatus[] {
+  return transitions[from];
+}
+
 export function assertOrderOwner(
   order: { user_id: string | null } | null,
   userId: string,

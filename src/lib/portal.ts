@@ -36,6 +36,7 @@ export type ShowcaseItem = Pick<
 
 export type Order = {
   id: string;
+  user_id: string | null;
   order_number: number;
   display_id: string;
   created_at: string;
