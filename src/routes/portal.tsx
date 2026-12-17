@@ -6,6 +6,7 @@ import {
   CreditCard,
   ExternalLink,
   Home,
+  MailCheck,
   MessageSquare,
   PackageOpen,
   ShoppingBag,
@@ -13,9 +14,13 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { BrandMark } from "@/components/site/BrandMark";
 import { PersistentAssistantChat } from "@/components/portal/Assistant";
 import { WorkspaceShell, type WorkspaceNavItem } from "@/components/portal/WorkspaceShell";
 import { TimelineView } from "@/components/portal/Timeline";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { ClientOrderRequest, ClientProject, Order } from "@/lib/portal";
 import { submitClientOrderRequest } from "@/lib/portal.functions";
 import type { Payment } from "@/lib/payments";
@@ -25,7 +30,9 @@ import { createAuthenticatedOrder } from "@/lib/order.functions";
 import { contentQuery } from "@/lib/content";
 
 export const Route = createFileRoute("/portal")({
-  validateSearch: (s: Record<string, unknown>): { buy?: string; package?: string; tab?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { buy?: string; package?: string; tab?: string } => ({
     ...(typeof s["buy"] === "string" ? { buy: s["buy"].slice(0, 120) } : {}),
     ...(typeof s["package"] === "string" ? { package: s["package"].slice(0, 80) } : {}),
     ...(typeof s["tab"] === "string" ? { tab: s["tab"].slice(0, 40) } : {}),
@@ -64,13 +71,7 @@ type PortalPackage = {
 
 export function Portal() {
   const search = Route.useSearch();
-  return (
-    <ClientPortal
-      buy={search.buy}
-      packageSlug={search.package}
-      initialTab={search.tab}
-    />
-  );
+  return <ClientPortal buy={search.buy} packageSlug={search.package} initialTab={search.tab} />;
 }
 
 export function ClientPortal({
@@ -133,64 +134,141 @@ function SignIn() {
   const sb = getSupabase()!;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sentEmail, setSentEmail] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  async function run(action: () => Promise<{ error: { message: string } | null }>, ok?: string) {
+  async function run(
+    action: () => Promise<{ error: { message: string } | null }>,
+    friendlyError: string,
+    onSuccess?: () => void,
+  ) {
     setBusy(true);
-    const { error } = await action();
-    if (error) toast.error(error.message);
-    else if (ok) toast.success(ok);
-    setBusy(false);
+    setErrorMessage(null);
+    try {
+      const { error } = await action();
+      if (error) setErrorMessage(friendlyError);
+      else onSuccess?.();
+    } catch {
+      setErrorMessage(friendlyError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="mx-auto max-w-sm px-4 py-16">
-      <h1 className="text-4xl font-extrabold">Your workspace</h1>
-      <p className="mt-2 text-muted-foreground">
-        Sign in to see your orders, project roadmap and payments.
-      </p>
-      <button
-        className={`${quietButton} mt-6 w-full`}
-        disabled={busy}
-        onClick={() =>
-          void run(() =>
-            sb.auth.signInWithOAuth({
-              provider: "google",
-              options: { redirectTo: `${window.location.origin}/app` },
-            }),
-          )
-        }
-      >
-        Continue with Google
-      </button>
-      <form
-        className="mt-4 grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(
-            () =>
-              sb.auth.signInWithOtp({
-                email,
-                options: { emailRedirectTo: `${window.location.origin}/app` },
-              }),
-            "Check your email for your sign-in link.",
-          );
-        }}
-      >
-        <label className="grid gap-1.5 text-sm font-medium">
-          Email address
-          <input
-            className={input}
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        <button className={button} disabled={busy}>
-          {busy ? "Sending…" : "Email me a sign-in link"}
-        </button>
-      </form>
+    <div className="portal-auth-page">
+      <div className="portal-auth-grid" aria-hidden="true" />
+      <div className="portal-auth-orb" aria-hidden="true" />
+      <Card className="portal-auth-card">
+        <CardHeader className="portal-auth-header">
+          <div className="portal-auth-brand">
+            <BrandMark className="h-8 w-8" />
+            <span>Haider Mohsin</span>
+          </div>
+          {sentEmail ? (
+            <>
+              <span className="portal-auth-mail-icon" aria-hidden="true">
+                <MailCheck />
+              </span>
+              <CardTitle className="portal-auth-title">
+                <h1 id="portal-auth-title">Check your email</h1>
+              </CardTitle>
+              <CardDescription className="portal-auth-description">
+                We sent a sign-in link to <strong>{sentEmail}</strong>.
+              </CardDescription>
+            </>
+          ) : (
+            <>
+              <CardTitle className="portal-auth-title">
+                <h1 id="portal-auth-title">Your workspace</h1>
+              </CardTitle>
+              <CardDescription className="portal-auth-description">
+                Sign in or create an account with Google or email.
+              </CardDescription>
+            </>
+          )}
+        </CardHeader>
+        <CardContent className="portal-auth-content">
+          {sentEmail ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="portal-auth-reset"
+              onClick={() => setSentEmail(null)}
+            >
+              Use a different email
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="portal-auth-google"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () =>
+                      sb.auth.signInWithOAuth({
+                        provider: "google",
+                        options: { redirectTo: `${window.location.origin}/app` },
+                      }),
+                    "Google sign-in couldn't start. Try again or use your email instead.",
+                  )
+                }
+              >
+                <span className="portal-auth-google-mark" aria-hidden="true">
+                  G
+                </span>
+                {busy ? "Connecting to Google…" : "Continue with Google"}
+              </Button>
+              <div className="portal-auth-divider" aria-hidden="true">
+                <span />
+                <span>or use email</span>
+                <span />
+              </div>
+              <form
+                className="portal-auth-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(
+                    () =>
+                      sb.auth.signInWithOtp({
+                        email,
+                        options: { emailRedirectTo: `${window.location.origin}/app` },
+                      }),
+                    "We couldn't send that link. Check your email and try again.",
+                    () => setSentEmail(email),
+                  );
+                }}
+              >
+                <label className="portal-auth-label" htmlFor="portal-auth-email">
+                  Email address
+                </label>
+                <Input
+                  id="portal-auth-email"
+                  className="portal-auth-input"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setErrorMessage(null);
+                  }}
+                />
+                <Button type="submit" className="portal-auth-submit" disabled={busy}>
+                  {busy ? "Sending link…" : "Email me a sign-in link"}
+                </Button>
+              </form>
+              {errorMessage && (
+                <p className="portal-auth-error" role="alert">
+                  {errorMessage}
+                </p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -591,10 +669,7 @@ function AuthenticatedOrderForm({
   }
 
   return (
-    <form
-      className="mt-5 grid gap-3 rounded-md border border-border bg-card p-4"
-      onSubmit={submit}
-    >
+    <form className="mt-5 grid gap-3 rounded-md border border-border bg-card p-4" onSubmit={submit}>
       <div>
         <p className="text-sm font-semibold">Place an order: {name}</p>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -634,11 +709,7 @@ function AuthenticatedOrderForm({
       </label>
       <label className="grid gap-1.5 text-sm font-medium">
         Reference links (optional)
-        <input
-          className={input}
-          value={links}
-          onChange={(event) => setLinks(event.target.value)}
-        />
+        <input className={input} value={links} onChange={(event) => setLinks(event.target.value)} />
       </label>
       <button className={button} disabled={busy}>
         {busy ? "Saving…" : "Submit order"}

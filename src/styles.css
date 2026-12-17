@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -43,15 +44,31 @@
 /* Dark, technical: near-black ink, one acid-lime signal colour. */
 
 @theme inline {
+  --spacing: var(--space-1);
   --font-display: "Big Shoulders Display", "Display Fallback", ui-sans-serif, sans-serif;
   --font-sans: "Instrument Sans", "Sans Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --text-xs: var(--type-xs);
+  --text-sm: var(--type-sm);
+  --text-base: var(--type-base);
+  --text-lg: var(--type-lg);
+  --text-xl: var(--type-xl);
+  --text-2xl: var(--type-2xl);
+  --text-3xl: var(--type-3xl);
+  --text-4xl: var(--type-4xl);
+  --text-5xl: var(--type-5xl);
+  --text-6xl: var(--type-6xl);
+  --text-7xl: var(--type-7xl);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
+  --shadow-sm: var(--elevation-control);
+  --shadow: var(--elevation-card);
+  --shadow-md: var(--elevation-card);
+  --shadow-lg: var(--elevation-overlay);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -88,41 +105,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-}
-
-:root {
-  --radius: 0.5rem;
-  --background: oklch(0.15 0.012 265);
-  --foreground: oklch(0.965 0.006 265);
-  --card: oklch(0.195 0.014 265);
-  --card-foreground: oklch(0.965 0.006 265);
-  --popover: oklch(0.195 0.014 265);
-  --popover-foreground: oklch(0.965 0.006 265);
-  --primary: oklch(0.9 0.2 125);
-  --primary-foreground: oklch(0.17 0.02 265);
-  --secondary: oklch(0.24 0.015 265);
-  --secondary-foreground: oklch(0.96 0.006 265);
-  --muted: oklch(0.24 0.015 265);
-  --muted-foreground: oklch(0.72 0.02 265);
-  --accent: oklch(0.27 0.03 265);
-  --accent-foreground: oklch(0.965 0.006 265);
-  --destructive: oklch(0.66 0.2 25);
-  --destructive-foreground: oklch(0.17 0.02 265);
-  --success: oklch(0.78 0.17 150);
-  --warning: oklch(0.8 0.15 80);
-  --whatsapp: oklch(0.72 0.17 150);
-  --whatsapp-foreground: oklch(0.16 0.03 150);
-  --border: oklch(0.97 0 0 / 12%);
-  --input: oklch(0.97 0 0 / 40%);
-  --ring: oklch(0.9 0.2 125 / 60%);
-  --sidebar: oklch(0.17 0.012 265);
-  --sidebar-foreground: oklch(0.965 0.006 265);
-  --sidebar-primary: oklch(0.9 0.2 125);
-  --sidebar-primary-foreground: oklch(0.17 0.02 265);
-  --sidebar-accent: oklch(0.24 0.015 265);
-  --sidebar-accent-foreground: oklch(0.96 0.006 265);
-  --sidebar-border: oklch(0.97 0 0 / 12%);
-  --sidebar-ring: oklch(0.9 0.2 125 / 60%);
 }
 
 @layer base {
@@ -823,5 +805,168 @@ h1 {
     from {
       stroke-dashoffset: 100;
     }
+  }
+}
+
+.portal-auth-page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--space-8) var(--space-4);
+  background: var(--background);
+}
+.portal-auth-grid {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(circle, rgb(237 240 243 / 18%) 0.75px, transparent 0.75px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 78%);
+  opacity: 0.3;
+}
+.portal-auth-orb {
+  position: absolute;
+  z-index: -1;
+  top: -30%;
+  left: 50%;
+  width: min(84vw, 46rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--primary) 8%, transparent),
+    transparent 68%
+  );
+  filter: blur(12px);
+}
+.portal-auth-card {
+  width: min(100%, 28rem);
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  box-shadow: var(--elevation-card);
+}
+.portal-auth-header {
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+}
+.portal-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--foreground);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+.portal-auth-title {
+  font-size: var(--type-3xl);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.portal-auth-description {
+  max-width: 34ch;
+  font-size: var(--type-sm);
+  line-height: 1.55;
+}
+.portal-auth-content {
+  padding-inline: var(--space-8);
+  padding-bottom: var(--space-8);
+}
+.portal-auth-google {
+  width: 100%;
+  height: 3rem;
+  border-color: var(--border-strong);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.portal-auth-google:hover {
+  border-color: var(--border-strong);
+  background: var(--accent);
+}
+.portal-auth-google-mark {
+  color: #8ab4f8;
+  font-size: var(--type-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+.portal-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-6);
+  color: var(--muted-foreground);
+  font-size: var(--type-xs);
+}
+.portal-auth-divider span:first-child,
+.portal-auth-divider span:last-child {
+  height: var(--border-width);
+  flex: 1;
+  background: var(--border);
+}
+.portal-auth-form {
+  display: grid;
+  gap: var(--space-2);
+}
+.portal-auth-label {
+  color: var(--foreground);
+  font-size: var(--type-sm);
+  font-weight: 500;
+}
+.portal-auth-input {
+  height: 3rem;
+  background: var(--background);
+  font-size: var(--type-base);
+}
+.portal-auth-submit {
+  width: 100%;
+  height: 3rem;
+  margin-top: var(--space-2);
+}
+.portal-auth-error {
+  margin-top: var(--space-4);
+  border: var(--border-width) solid color-mix(in srgb, var(--destructive) 34%, var(--border));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--destructive) 9%, var(--card));
+  padding: var(--space-3) var(--space-4);
+  color: var(--destructive);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+}
+.portal-auth-mail-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+  color: var(--primary);
+}
+.portal-auth-mail-icon svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.portal-auth-reset {
+  width: 100%;
+  color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-auth-orb {
+    animation: portal-auth-drift 24s ease-in-out infinite alternate;
+  }
+  @keyframes portal-auth-drift {
+    from {
+      transform: translate3d(-1.5%, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(1.5%, 2%, 0) scale(1.04);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-auth-orb {
+    animation: none;
   }
 }

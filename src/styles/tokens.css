@@ -1,0 +1,65 @@
+:root {
+  --radius: 0.625rem;
+  --background: #14171c;
+  --foreground: #edf0f3;
+  --card: #1b2027;
+  --card-foreground: #edf0f3;
+  --popover: #1b2027;
+  --popover-foreground: #edf0f3;
+  --primary: #c2ef68;
+  --primary-foreground: #171a1e;
+  --secondary: #242a31;
+  --secondary-foreground: #edf0f3;
+  --muted: #242a31;
+  --muted-foreground: #b6bec8;
+  --accent: #303741;
+  --accent-foreground: #f3f5f7;
+  --destructive: #fb7185;
+  --destructive-foreground: #1b1013;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --whatsapp: #22c55e;
+  --whatsapp-foreground: #102015;
+  --border: #343c46;
+  --border-subtle: rgb(237 240 243 / 9%);
+  --border-strong: rgb(237 240 243 / 17%);
+  --input: #4a5562;
+  --ring: #c2ef68;
+  --sidebar: #181c22;
+  --sidebar-foreground: #edf0f3;
+  --sidebar-primary: #c2ef68;
+  --sidebar-primary-foreground: #171a1e;
+  --sidebar-accent: #242a31;
+  --sidebar-accent-foreground: #edf0f3;
+  --sidebar-border: #343c46;
+  --sidebar-ring: #c2ef68;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --type-xs: 0.75rem;
+  --type-sm: 0.875rem;
+  --type-base: 1rem;
+  --type-lg: 1.125rem;
+  --type-xl: 1.25rem;
+  --type-2xl: 1.5rem;
+  --type-3xl: 1.875rem;
+  --type-4xl: 2.25rem;
+  --type-5xl: 3rem;
+  --type-6xl: 3.75rem;
+  --type-7xl: 4.5rem;
+
+  --radius-control: 0.625rem;
+  --radius-surface: 0.875rem;
+  --radius-pill: 9999px;
+  --border-width: 1px;
+  --elevation-control: 0 2px 6px rgb(0 0 0 / 16%);
+  --elevation-card: 0 18px 48px rgb(0 0 0 / 32%);
+  --elevation-overlay: 0 24px 64px rgb(0 0 0 / 42%);
+}
