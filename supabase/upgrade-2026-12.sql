@@ -80,6 +80,42 @@ end $$;
 revoke all on function public.consume_guest_chat_message(text) from public, anon, authenticated;
 grant execute on function public.consume_guest_chat_message(text) to service_role;
 
+create table if not exists public.guest_order_rate_limits (
+  ip_hash text primary key check (ip_hash ~ '^[0-9a-f]{64}$'),
+  window_started_at timestamptz not null default now(),
+  request_count smallint not null default 1 check (request_count between 1 and 3));
+alter table public.guest_order_rate_limits enable row level security;
+revoke all on public.guest_order_rate_limits from anon, authenticated;
+grant all on public.guest_order_rate_limits to service_role;
+create or replace function public.reserve_guest_order(p_ip_hash text)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare reserved_count smallint;
+begin
+  if p_ip_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid guest order IP hash';
+  end if;
+  insert into public.guest_order_rate_limits (ip_hash, window_started_at, request_count)
+  values (p_ip_hash, now(), 1)
+  on conflict (ip_hash) do update
+    set window_started_at = case
+          when public.guest_order_rate_limits.window_started_at <= now() - interval '10 minutes'
+            then now()
+          else public.guest_order_rate_limits.window_started_at
+        end,
+        request_count = case
+          when public.guest_order_rate_limits.window_started_at <= now() - interval '10 minutes'
+            then 1
+          else public.guest_order_rate_limits.request_count + 1
+        end
+    where public.guest_order_rate_limits.window_started_at <= now() - interval '10 minutes'
+      or public.guest_order_rate_limits.request_count < 3
+  returning request_count into reserved_count;
+  return reserved_count is not null;
+end $$;
+revoke all on function public.reserve_guest_order(text) from public, anon, authenticated;
+grant execute on function public.reserve_guest_order(text) to service_role;
+
 alter table public.orders add column if not exists package_id uuid references public.packages(id) on delete set null;
 alter table public.orders add column if not exists quoted_amount_usd numeric(10,2);
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -157,16 +193,6 @@ insert into public.packages (slug,name,tagline,included_services,base_price_usd,
   ('growth-stack','Growth Stack','A business website with a website-based AI chat assistant.','[{"service_slug":"business-website","package_name":"Standard"},{"service_slug":"ai-chatbot","package_name":"Standard"}]'::jsonb,7500,0,array['Business Website: Up to six pages','Business Website: Contact form and map','Business Website: Content you can edit','Business Website: Search engine basics','AI Chat Assistant: Trained on your business information','AI Chat Assistant: Hand-off to WhatsApp or email','AI Chat Assistant: Usage limits to control cost']::text[],array['WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.','Third-party subscriptions and domain or hosting costs.']::text[],'Combined timing agreed after scope review',true,2),
   ('storefront-assistant','Storefront + Assistant','An online shop with a website-based AI chat assistant.','[{"service_slug":"ecommerce-store","package_name":"Standard"},{"service_slug":"ai-chatbot","package_name":"Standard"}]'::jsonb,9500,0,array['E-commerce Store: Product catalogue and search','E-commerce Store: Cart and checkout','E-commerce Store: Order management dashboard','E-commerce Store: Cash on delivery and bank transfer options','AI Chat Assistant: Trained on your business information','AI Chat Assistant: Hand-off to WhatsApp or email','AI Chat Assistant: Usage limits to control cost']::text[],array['WhatsApp, Instagram, and Facebook integrations; each requires separate platform setup and approval.','Third-party subscriptions and domain or hosting costs.']::text[],'Combined timing agreed after scope review',true,3)
 on conflict (slug) do nothing;
-insert into public.projects (slug,title,summary,description,status,tags,highlights,purpose_keys,repo_url,live_url,featured,sort_order,problem,built,stack,result) values
-  ('skillbridge','SkillBridge','A talent marketplace connecting students of Punjab Group of Colleges with real work.','SkillBridge helps students showcase their skills and find freelance and internship opportunities, while giving local businesses an easy way to hire young talent. It''s currently in development.','in_development',array['Marketplace','Web app','Students']::text[],array['Student profiles and skill showcases','Gigs and opportunities board','Built for Punjab Group of Colleges']::text[],array['business','collaboration','exploring']::text[],null,'https://skillbridge.haidermohsin.com/',true,1,'Students of Punjab Group of Colleges need a place to show their skills and get paid work.','A marketplace where students buy and sell skills.',array['React','Vite','TypeScript','Tailwind','Supabase']::text[],'The first version is live and still in development.'),
-  ('live-hacking-event','Live Hacking Event','An attack-and-defend competition where student teams build, break and protect websites.','Each student team builds two sites: one deliberately vulnerable and one hardened. Then teams attack each other''s targets and defend their own in real time. The goal is to teach security by doing it. Currently in development.','in_development',array['Cybersecurity','Event','Education']::text[],array['Attack & defend format','Vulnerable vs secure builds','Hands-on learning for students']::text[],array['security','learn','collaboration']::text[],null,null,true,2,'Students rarely get to attack and defend a real website.','An attack-and-defend format where each team builds a vulnerable site and a hardened one.','{}'::text[],'In development. The first session has not been held yet.'),
-  ('voip-esp32','VoIP on ESP32','A voice calling system running on bare ESP32 hardware over SIP.','A fully functional VoIP calling system built on ESP32 microcontrollers.','live',array['Hardware','ESP32','SIP']::text[],'{}'::text[],array['collaboration','exploring']::text[],null,null,true,3,'Make voice calls work on microcontrollers, without a phone or a computer.','A VoIP calling system on ESP32 boards using SIP.',array['ESP32','SIP']::text[],'A working calling system.'),
-  ('board-ready','Board Ready','An AI study planner for matric students, with an assistant and a fox mascot.','A study planner app for students preparing for their matric board exams.','live',array['App','AI','Education']::text[],'{}'::text[],array['learn','exploring']::text[],null,null,true,4,'Matric students need a study plan for their board exams.','A study planner app with an AI assistant and a fox mascot.','{}'::text[],'')
-on conflict (slug) do nothing;
-update public.projects set problem = 'Students of Punjab Group of Colleges need a place to show their skills and get paid work.', built = 'A marketplace where students buy and sell skills.', stack = array['React','Vite','TypeScript','Tailwind','Supabase']::text[], result = 'The first version is live and still in development.' where slug = 'skillbridge' and problem = '';
-update public.projects set problem = 'Students rarely get to attack and defend a real website.', built = 'An attack-and-defend format where each team builds a vulnerable site and a hardened one.', stack = '{}'::text[], result = 'In development. The first session has not been held yet.' where slug = 'live-hacking-event' and problem = '';
-update public.projects set problem = 'Make voice calls work on microcontrollers, without a phone or a computer.', built = 'A VoIP calling system on ESP32 boards using SIP.', stack = array['ESP32','SIP']::text[], result = 'A working calling system.' where slug = 'voip-esp32' and problem = '';
-update public.projects set problem = 'Matric students need a study plan for their board exams.', built = 'A study planner app with an AI assistant and a fox mascot.', stack = '{}'::text[], result = '' where slug = 'board-ready' and problem = '';
 delete from public.site_settings where key = 'fiverr_url';
 update public.offers set published = false
 where slug in ('security-scan-discount', 'student-python-discount');

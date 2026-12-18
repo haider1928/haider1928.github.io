@@ -253,21 +253,18 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     }
 
     const ipHash = await sha256(`${ip || "unknown"}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
-    const since = new Date(Date.now() - 10 * 60_000).toISOString();
-    const { count, error: countError } = await admin
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .contains("brief_detail", { ip_hash: ipHash })
-      .gte("created_at", since);
-    if (countError) {
-      console.error("Guest order rate limit check failed", countError);
+    const { data: allowed, error: limitError } = await admin.rpc("reserve_guest_order", {
+      p_ip_hash: ipHash,
+    });
+    if (limitError) {
+      console.error("Guest order rate limit reservation failed", limitError);
       return {
         ok: false,
         reason: "error",
         message: "The order limit couldn't be checked. Please try again shortly.",
       };
     }
-    if ((count ?? 0) >= 3) {
+    if (!allowed) {
       return {
         ok: false,
         reason: "rate_limited",
