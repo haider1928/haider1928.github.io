@@ -200,29 +200,35 @@ function Home() {
         </Section>
       )}
 
-      <Section title="My own projects" link={{ to: "/projects", label: "All projects" }}>
-        <ul className="grid gap-5 md:grid-cols-2">
-          {projects.map((x) => (
-            <li key={x.slug} data-card className="surface overflow-hidden">
-              <div className="aspect-[5/3] w-full overflow-hidden">
-                {x.screenshots?.length ? (
-                  <Screenshots project={x} limit={1} />
-                ) : (
-                  <ProjectArt slug={x.slug} />
-                )}
-              </div>
-              <div className="p-5">
-                <h3 className="text-3xl font-bold">
-                  <Link to="/projects/$slug" params={{ slug: x.slug }} className="hover:underline">
-                    {x.title}
-                  </Link>
-                </h3>
-                <p className="mt-2 text-muted-foreground">{x.summary}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {projects.length > 0 && (
+        <Section title="My own projects" link={{ to: "/projects", label: "All projects" }}>
+          <ul className="grid gap-5 md:grid-cols-2">
+            {projects.map((x) => (
+              <li key={x.slug} data-card className="surface overflow-hidden">
+                <div className="aspect-[5/3] w-full overflow-hidden">
+                  {x.screenshots?.length ? (
+                    <Screenshots project={x} limit={1} />
+                  ) : (
+                    <ProjectArt slug={x.slug} />
+                  )}
+                </div>
+                <div className="p-5">
+                  <h3 className="text-3xl font-bold">
+                    <Link
+                      to="/projects/$slug"
+                      params={{ slug: x.slug }}
+                      className="hover:underline"
+                    >
+                      {x.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-muted-foreground">{x.summary}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <section className="mx-auto mt-20 max-w-6xl px-4">
         <div
