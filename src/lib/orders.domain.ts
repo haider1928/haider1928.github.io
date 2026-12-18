@@ -30,6 +30,25 @@ export function allowedOrderTransitions(from: OrderStatus): readonly OrderStatus
   return transitions[from];
 }
 
+export function visiblePaymentsForOrders<T extends { order_id: string; status: string }>(
+  payments: readonly T[],
+  orders: readonly { id: string; status: OrderStatus }[],
+): T[] {
+  const cancelledOrderIds = new Set(
+    orders.filter((order) => order.status === "cancelled").map((order) => order.id),
+  );
+  return payments.filter(
+    (payment) => !cancelledOrderIds.has(payment.order_id) || payment.status === "paid",
+  );
+}
+
+export function canPayOrder(
+  orderStatus: OrderStatus,
+  paymentStatus: "due" | "to_verify" | "paid",
+): boolean {
+  return orderStatus !== "cancelled" && orderStatus !== "completed" && paymentStatus === "due";
+}
+
 export function assertOrderOwner(
   order: { user_id: string | null } | null,
   userId: string,

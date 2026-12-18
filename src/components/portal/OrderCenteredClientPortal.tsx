@@ -47,7 +47,7 @@ import {
   clientMarkPaymentToVerify,
   completeOrderReview,
 } from "@/lib/order-management.functions";
-import { isPaymentOverdue } from "@/lib/orders.domain";
+import { canPayOrder, isPaymentOverdue, visiblePaymentsForOrders } from "@/lib/orders.domain";
 import type { Order, ClientProject } from "@/lib/portal";
 import { overall, type Timeline } from "@/lib/portal";
 import type { Payment } from "@/lib/payments";
@@ -105,6 +105,7 @@ export function OrderCenteredClientPortal({
   const [orderDialogOpen, setOrderDialogOpen] = useState(false);
   const [orderStep, setOrderStep] = useState<"brief" | "confirm">("brief");
   const [brief, setBrief] = useState("");
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const submitOrder = useServerFn(createAuthenticatedOrder);
@@ -192,6 +193,7 @@ export function OrderCenteredClientPortal({
     setOrderSelection({ serviceName: buy, ...(packageSlug ? { packageSlug } : {}) });
     setBrief(`I'm interested in ${buy}.`);
     setOrderStep("brief");
+    setIdempotencyKey(crypto.randomUUID());
     setOrderDialogOpen(true);
   }, [buy, packageSlug]);
 
@@ -227,6 +229,7 @@ export function OrderCenteredClientPortal({
     setOrderSelection(selection);
     setBrief(`I'm interested in ${selection.serviceName}.`);
     setOrderStep("brief");
+    setIdempotencyKey(crypto.randomUUID());
     setOrderDialogOpen(true);
   };
 
@@ -238,6 +241,7 @@ export function OrderCenteredClientPortal({
       const result = await submitOrder({
         data: {
           accessToken: session.access_token,
+          idempotencyKey,
           name: displayName,
           email,
           serviceName: orderSelection.serviceName,
@@ -692,10 +696,8 @@ function OrderDetail({
   const paidPayments = payments.filter(
     (payment) => payment.status === "paid" && !payment.was_refunded,
   );
-  const duePayment =
-    order.status === "completed" || order.status === "cancelled"
-      ? undefined
-      : payments.find((payment) => payment.status === "due");
+  const duePayment = payments.find((payment) => canPayOrder(order.status, payment.status));
+  const visiblePayments = visiblePaymentsForOrders(payments, [order]);
   const progress = project?.timeline
     ? overall(project.timeline as Timeline)
     : (project?.progress ?? 0);
@@ -809,7 +811,10 @@ function OrderDetail({
         </section>
       );
     }
-    if (payments.some((payment) => payment.status === "to_verify")) {
+    if (
+      order.status !== "cancelled" &&
+      payments.some((payment) => payment.status === "to_verify")
+    ) {
       return (
         <section className="rounded-lg border border-border bg-card p-5">
           <p className="font-medium">Payment verification in progress</p>
@@ -903,9 +908,9 @@ function OrderDetail({
         </div>
         <section>
           <h3 className="text-xl font-semibold">Payments</h3>
-          {payments.length ? (
+          {visiblePayments.length ? (
             <ul className="mt-3 grid gap-3">
-              {payments.map((payment) => (
+              {visiblePayments.map((payment) => (
                 <li key={payment.id}>
                   <Card className="p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -935,18 +940,16 @@ function OrderDetail({
                           : "No due date"}
                       </span>
                     </div>
-                    {payment.status === "due" &&
-                      order.status !== "cancelled" &&
-                      order.status !== "completed" && (
-                        <Button
-                          className="mt-3 w-full"
-                          variant="outline"
-                          disabled={Boolean(busyAction)}
-                          onClick={() => void markPaidNotice(payment.id)}
-                        >
-                          {busyAction === payment.id ? "Sending…" : "I've paid"}
-                        </Button>
-                      )}
+                    {canPayOrder(order.status, payment.status) && (
+                      <Button
+                        className="mt-3 w-full"
+                        variant="outline"
+                        disabled={Boolean(busyAction)}
+                        onClick={() => void markPaidNotice(payment.id)}
+                      >
+                        {busyAction === payment.id ? "Sending…" : "I've paid"}
+                      </Button>
+                    )}
                   </Card>
                 </li>
               ))}

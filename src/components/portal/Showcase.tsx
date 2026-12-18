@@ -16,7 +16,7 @@ export function Showcase() {
     },
     staleTime: 60_000,
   });
-  const running = data.filter((p) => p.status !== "completed");
+  const running = data.filter((p) => p.status === "in_progress");
   const done = data.filter((p) => p.status === "completed");
   return (
     <>

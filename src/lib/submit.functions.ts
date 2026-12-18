@@ -45,11 +45,19 @@ export const submitRequest = createServerFn({ method: "POST" })
     const ipHash = await sha256(`${ip}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
 
     const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60_000).toISOString();
-    const { count } = await admin
+    const { count, error: countError } = await admin
       .from("submissions")
       .select("id", { count: "exact", head: true })
       .eq("ip_hash", ipHash)
       .gte("created_at", since);
+    if (countError) {
+      console.error("Submission rate limit check failed", countError);
+      return {
+        ok: false,
+        reason: "error",
+        message: "Your request limit couldn't be checked. Please try again shortly.",
+      };
+    }
     if (isRateLimited(count ?? 0)) {
       return {
         ok: false,
