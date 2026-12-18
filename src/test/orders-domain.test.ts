@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   assertOrderOwner,
+  canPayOrder,
   isAllowedOrderTransition,
   isPaymentOverdue,
+  visiblePaymentsForOrders,
 } from "@/lib/orders.domain";
 
 describe("order status transitions", () => {
@@ -33,5 +35,34 @@ describe("payment overdue calculation", () => {
     expect(isPaymentOverdue({ status: "to_verify", due_date: "2026-12-16" }, "2026-12-17")).toBe(
       false,
     );
+  });
+});
+
+describe("payments for cancelled orders", () => {
+  it("keeps paid items visible and hides unpaid items", () => {
+    const visible = visiblePaymentsForOrders(
+      [
+        { order_id: "cancelled", status: "due" },
+        { order_id: "cancelled", status: "to_verify" },
+        { order_id: "cancelled", status: "paid" },
+        { order_id: "active", status: "due" },
+      ],
+      [
+        { id: "cancelled", status: "cancelled" },
+        { id: "active", status: "in_progress" },
+      ],
+    );
+
+    expect(visible).toEqual([
+      { order_id: "cancelled", status: "paid" },
+      { order_id: "active", status: "due" },
+    ]);
+  });
+
+  it("only allows payment actions for due items on active orders", () => {
+    expect(canPayOrder("cancelled", "due")).toBe(false);
+    expect(canPayOrder("completed", "due")).toBe(false);
+    expect(canPayOrder("in_progress", "to_verify")).toBe(false);
+    expect(canPayOrder("in_progress", "due")).toBe(true);
   });
 });

@@ -21,10 +21,15 @@ const orderSchema = z.object({
 
 export type CreateOrderResult =
   | { ok: true; id: string }
-  | { ok: false; reason: "not_configured" | "invalid_captcha" | "error"; message: string };
+  | {
+      ok: false;
+      reason: "not_configured" | "invalid_captcha" | "rate_limited" | "error";
+      message: string;
+    };
 
 const authenticatedOrderSchema = z.object({
   accessToken: z.string().min(1),
+  idempotencyKey: z.uuid(),
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(200),
   serviceName: z.string().trim().min(1).max(120),
@@ -63,6 +68,7 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
       .eq("user_id", user.id)
       .gte("created_at", since);
     if (countError) {
+      console.error("Authenticated order rate limit check failed", countError);
       return { ok: false, reason: "error", message: "The order limit couldn't be checked." };
     }
     if ((count ?? 0) >= 3) {
@@ -89,9 +95,21 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
       packageId = selectedPackage.id;
     }
 
+    const idempotencyHash = await sha256(
+      JSON.stringify({
+        userId: user.id,
+        name: data.name,
+        email: data.email,
+        serviceName: orderServiceName,
+        packageId,
+        brief: data.brief,
+        links: data.links,
+      }),
+    );
     const { data: row, error } = await admin
       .from("orders")
       .insert({
+        idempotency_key: data.idempotencyKey,
         contact_email: data.email,
         contact_name: data.name,
         email: data.email,
@@ -99,16 +117,65 @@ export const createAuthenticatedOrder = createServerFn({ method: "POST" })
         package_id: packageId,
         service_name: orderServiceName,
         brief_summary: data.brief,
-        brief_detail: { links: data.links, created_via: "authenticated_portal" },
+        brief_detail: {
+          links: data.links,
+          created_via: "authenticated_portal",
+          idempotency_hash: idempotencyHash,
+        },
         note: data.brief,
         status: "requested",
         email_verified: true,
       })
-      .select("id")
+      .select("id,display_id,created_at")
       .single();
     if (error || !row) {
+      if (error?.code === "23505") {
+        const { data: existing, error: existingError } = await admin
+          .from("orders")
+          .select("id,user_id,brief_detail")
+          .eq("idempotency_key", data.idempotencyKey)
+          .maybeSingle();
+        if (existingError) {
+          console.error("Could not check the existing authenticated order", existingError);
+          return {
+            ok: false,
+            reason: "error",
+            message: "The order may already be saved. Check your orders before trying again.",
+          };
+        }
+        if (
+          existing?.user_id === user.id &&
+          existing.brief_detail?.idempotency_hash === idempotencyHash
+        ) {
+          return { ok: true, id: existing.id };
+        }
+        if (existing) {
+          return {
+            ok: false,
+            reason: "error",
+            message: "This order request was already used. Refresh and try again.",
+          };
+        }
+      }
       console.error("Authenticated order insert failed", error);
       return { ok: false, reason: "error", message: "Something went wrong saving your order." };
+    }
+    try {
+      const { notifyOrderOwner } = await import("./notify.server");
+      const notification = await notifyOrderOwner({
+        id: row.id,
+        orderNumber: row.display_id,
+        name: data.name,
+        email: data.email,
+        service: orderServiceName,
+        brief: data.brief,
+        createdAt: row.created_at,
+      });
+      if (!notification.ok) {
+        console.error("Authenticated order owner notification failed", notification.detail);
+      }
+    } catch (notificationError) {
+      console.error("Authenticated order owner notification failed", notificationError);
     }
     return { ok: true, id: row.id };
   });
@@ -186,6 +253,27 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     }
 
     const ipHash = await sha256(`${ip || "unknown"}:${process.env["RATE_LIMIT_SALT"] || "hm"}`);
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const { count, error: countError } = await admin
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .contains("brief_detail", { ip_hash: ipHash })
+      .gte("created_at", since);
+    if (countError) {
+      console.error("Guest order rate limit check failed", countError);
+      return {
+        ok: false,
+        reason: "error",
+        message: "The order limit couldn't be checked. Please try again shortly.",
+      };
+    }
+    if ((count ?? 0) >= 3) {
+      return {
+        ok: false,
+        reason: "rate_limited",
+        message: "You've submitted a few orders recently. Please wait a few minutes.",
+      };
+    }
 
     const { data: row, error } = await admin
       .from("orders")
@@ -218,7 +306,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         status: "requested",
         email_verified: false,
       })
-      .select("id")
+      .select("id,display_id,created_at")
       .single();
     if (error || !row) {
       if (error?.code === "23505") {
@@ -259,25 +347,53 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       return { ok: false, reason: "error", message: "Something went wrong saving your order." };
     }
 
+    try {
+      const { notifyOrderOwner } = await import("./notify.server");
+      const notification = await notifyOrderOwner({
+        id: row.id,
+        orderNumber: row.display_id,
+        name: data.name,
+        email: data.email,
+        service: orderServiceName,
+        brief: data.brief,
+        createdAt: row.created_at,
+      });
+      if (!notification.ok)
+        console.error("Guest order owner notification failed", notification.detail);
+    } catch (notificationError) {
+      console.error("Guest order owner notification failed", notificationError);
+    }
+
     const resendKey = process.env["RESEND_API_KEY"];
     if (resendKey) {
-      const origin = new URL(process.env["SITE_URL"] || "https://haidermohsin.com").origin;
-      const link = await admin.auth.admin.generateLink({
-        type: "magiclink",
-        email: data.email,
-        options: { redirectTo: `${origin}/app` },
-      });
-      const claimUrl = link.data?.properties?.action_link;
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: process.env["NOTIFY_EMAIL_FROM"] || "Haider Mohsin <orders@haidermohsin.com>",
-          to: [data.email],
-          subject: "Review your haidermohsin.com order",
-          html: `<p>Hi ${escapeHtml(data.name)},</p><p>Your request for <b>${escapeHtml(orderServiceName)}</b> is saved for review.</p><p><a href="${escapeHtml(`${origin}/order/${row.id}`)}">Review your request</a></p>${claimUrl ? `<p><a href="${escapeHtml(claimUrl)}">Verify your email and claim this order</a></p>` : ""}`,
-        }),
-      });
+      try {
+        const origin = new URL(process.env["SITE_URL"] || "https://haidermohsin.com").origin;
+        const link = await admin.auth.admin.generateLink({
+          type: "magiclink",
+          email: data.email,
+          options: { redirectTo: `${origin}/app` },
+        });
+        const claimUrl = link.data?.properties?.action_link;
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: process.env["NOTIFY_EMAIL_FROM"] || "Haider Mohsin <orders@haidermohsin.com>",
+            to: [data.email],
+            subject: "Review your haidermohsin.com order",
+            html: `<p>Hi ${escapeHtml(data.name)},</p><p>Your request for <b>${escapeHtml(orderServiceName)}</b> is saved for review.</p><p><a href="${escapeHtml(`${origin}/order/${row.id}`)}">Review your request</a></p>${claimUrl ? `<p><a href="${escapeHtml(claimUrl)}">Verify your email and claim this order</a></p>` : ""}`,
+          }),
+        });
+        if (!response.ok) {
+          console.error(
+            "Guest order confirmation email failed",
+            response.status,
+            await response.text(),
+          );
+        }
+      } catch (emailError) {
+        console.error("Guest order confirmation email failed", emailError);
+      }
     }
 
     return { ok: true, id: row.id };

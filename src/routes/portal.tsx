@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   Settings,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/site/BrandMark";
 import { PersistentAssistantChat } from "@/components/portal/Assistant";
@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { ClientOrderRequest, ClientProject, Order } from "@/lib/portal";
+import { visiblePaymentsForOrders } from "@/lib/orders.domain";
 import type { Payment } from "@/lib/payments";
 import { getSupabase } from "@/lib/supabase";
 import { useServerFn } from "@tanstack/react-start";
@@ -472,7 +473,8 @@ function PortalDashboard({
   const fullName = profile.data?.full_name?.trim();
   const displayName = fullName || "there";
   const allPayments = payments.data ?? [];
-  const duePayments = allPayments.filter(
+  const visiblePayments = visiblePaymentsForOrders(allPayments, orders.data ?? []);
+  const duePayments = visiblePayments.filter(
     (payment) => payment.status === "due" && Boolean(payment.payment_url),
   );
   const { data: catalog } = useSuspenseQuery(contentQuery);
@@ -590,7 +592,8 @@ function PortalDashboard({
               Payment status is confirmed by Haider or the payment provider, never by a return link.
             </p>
             <PaymentList
-              payments={allPayments}
+              payments={visiblePayments}
+              orders={orders.data ?? []}
               loading={orders.isLoading || payments.isLoading}
               error={orders.isError || payments.isError}
             />
@@ -691,14 +694,30 @@ function AuthenticatedOrderForm({
   const [brief, setBrief] = useState(`I'm interested in ${name}.`);
   const [links, setLinks] = useState("");
   const [busy, setBusy] = useState(false);
+  const idempotencyAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
+    const fingerprint = JSON.stringify({
+      name: contactName,
+      email: contactEmail,
+      serviceName: name,
+      packageSlug,
+      brief,
+      links,
+    });
+    const key =
+      idempotencyAttempt.current?.fingerprint === fingerprint
+        ? idempotencyAttempt.current.key
+        : crypto.randomUUID();
+    idempotencyAttempt.current = { fingerprint, key };
     try {
       const result = await submitOrder({
         data: {
           accessToken,
+          idempotencyKey: key,
           name: contactName,
           email: contactEmail,
           serviceName: name,
@@ -708,6 +727,7 @@ function AuthenticatedOrderForm({
         },
       });
       if (!result.ok) throw new Error(result.message);
+      idempotencyAttempt.current = null;
       toast.success("Order submitted for review.");
       onSubmitted();
     } catch (error) {
@@ -717,7 +737,9 @@ function AuthenticatedOrderForm({
           ? "Add a little more detail about what you need."
           : raw.includes("email")
             ? "Enter a valid email address."
-            : raw || "The order couldn't be saved.",
+            : raw.includes("name")
+              ? "Enter your name."
+              : "The order couldn't be saved. Check your details and try again.",
       );
     } finally {
       setBusy(false);
@@ -1021,10 +1043,12 @@ function ProjectRoadmaps({
 
 function PaymentList({
   payments,
+  orders,
   loading,
   error,
 }: {
   payments: Payment[];
+  orders: Order[];
   loading: boolean;
   error: boolean;
 }) {
@@ -1036,6 +1060,7 @@ function PaymentList({
         There are no payment items yet. Haider will add one after confirming your project scope.
       </p>
     );
+  const ordersById = new Map(orders.map((order) => [order.id, order]));
   return (
     <ul className="mt-6 grid gap-3">
       {payments.map((payment) => (
@@ -1051,6 +1076,13 @@ function PaymentList({
               </p>
             )}
             <p className="mt-2 text-xs capitalize text-muted-foreground">{payment.status}</p>
+            {payment.status === "paid" &&
+              ordersById.get(payment.order_id)?.status === "cancelled" &&
+              ordersById.get(payment.order_id)?.refund_to_settle && (
+                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                  Refund to settle: reviewed based on work already done.
+                </p>
+              )}
           </div>
           <div className="text-right">
             <strong className="block">${Number(payment.amount_usd).toFixed(2)} USD</strong>
