@@ -5,21 +5,23 @@ import { BrandMark } from "./BrandMark";
 import { getSupabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 
-const nav = [
+const primaryNav = [
   { to: "/services", label: "Services" },
-  { to: "/packages", label: "Packages" },
-  { to: "/projects", label: "Projects" },
-  { to: "/offers", label: "Offers" },
-  { to: "/assistant", label: "Ask AI" },
-  { to: "/achievements", label: "Achievements" },
+  { to: "/projects", label: "Work" },
+  { to: "/packages", label: "Pricing" },
   { to: "/about", label: "About" },
-  { to: "/contact", label: "Contact" },
+] as const;
+
+const secondaryNav = [
+  { to: "/offers", label: "Offers" },
+  { to: "/achievements", label: "Achievements" },
 ] as const;
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const sb = getSupabase();
+  const assistantTo = session ? "/app/assistant" : "/assistant";
   useEffect(() => {
     if (!sb) return;
     sb.auth.getSession().then(({ data }) => setSession(data.session));
@@ -43,10 +45,10 @@ export function SiteHeader() {
           />
         </Link>
         <nav className="ml-6 hidden items-center gap-1 lg:flex" aria-label="Main">
-          {nav.map((n) => (
+          {primaryNav.map((n) => (
             <Link
               key={n.to}
-              to={n.to === "/assistant" && session ? "/app/assistant" : n.to}
+              to={n.to}
               className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               activeProps={{
                 className: "rounded-md px-3 py-2 text-sm text-foreground bg-secondary",
@@ -55,13 +57,41 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
+          <details className="site-more relative">
+            <summary className="cursor-pointer list-none rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              More
+            </summary>
+            <div className="site-more__menu absolute right-0 top-full z-50 mt-2 grid min-w-48 gap-1 rounded-md border border-border bg-card p-2 shadow-lg">
+              {secondaryNav.map((n) => (
+                <Link
+                  key={n.to}
+                  to={n.to}
+                  className="rounded px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  {n.label}
+                </Link>
+              ))}
+              <Link
+                to={assistantTo}
+                className="rounded px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                AI advisor
+              </Link>
+              <Link
+                to="/app"
+                className="rounded px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                {session ? "My account" : "Client portal"}
+              </Link>
+            </div>
+          </details>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            to="/app"
+            to="/contact"
             className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
-            {session ? "My Account" : "Sign in / Create account"}
+            Start a project
           </Link>
           <button
             className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border lg:hidden"
@@ -76,16 +106,47 @@ export function SiteHeader() {
       {open && (
         <nav className="border-t border-border px-4 py-3 lg:hidden" aria-label="Mobile">
           <div className="grid gap-1">
-            {nav.map((n) => (
+            {primaryNav.map((n) => (
               <Link
                 key={n.to}
-                to={n.to === "/assistant" && session ? "/app/assistant" : n.to}
+                to={n.to}
                 onClick={() => setOpen(false)}
                 className="rounded-md px-3 py-3 text-base hover:bg-secondary"
               >
                 {n.label}
               </Link>
             ))}
+            <details className="site-more">
+              <summary className="cursor-pointer list-none rounded-md px-3 py-3 text-base hover:bg-secondary">
+                More
+              </summary>
+              <div className="grid gap-1 border-l border-border py-1 pl-3">
+                {secondaryNav.map((n) => (
+                  <Link
+                    key={n.to}
+                    to={n.to}
+                    onClick={() => setOpen(false)}
+                    className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    {n.label}
+                  </Link>
+                ))}
+                <Link
+                  to={assistantTo}
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  AI advisor
+                </Link>
+                <Link
+                  to="/app"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  {session ? "My account" : "Client portal"}
+                </Link>
+              </div>
+            </details>
           </div>
         </nav>
       )}

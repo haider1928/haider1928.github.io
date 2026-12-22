@@ -28,12 +28,18 @@ export const submissionSchema = z
       )
       .default({}),
     emailRequired: z.boolean().default(true),
+    securityReview: z.boolean().default(false),
+    authorizationConfirmed: z.boolean().default(false),
     website: z.string().max(200).optional().default(""), // honeypot
     sourcePath: z.string().max(200).optional().default(""),
   })
   .refine((d) => d.email.length > 0 || d.phone.trim().length > 0, {
     message: "Add an email address or phone number so we can contact you.",
     path: ["email"],
+  })
+  .refine((d) => !d.securityReview || d.authorizationConfirmed, {
+    message: "Confirm that you own the system or are authorized to request a review.",
+    path: ["authorizationConfirmed"],
   });
 
 export type SubmissionInput = z.input<typeof submissionSchema>;

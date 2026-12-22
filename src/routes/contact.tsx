@@ -1,23 +1,24 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Bot, Check, Copy, Mail, Phone } from "lucide-react";
+import { Check, Copy, Mail, Phone } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/site/cards";
 import { contentQuery } from "@/lib/content";
 import { toast } from "sonner";
+import { ProjectBriefForm } from "@/components/site/ProjectBriefForm";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — Haider Mohsin" },
+      { title: "Start a project — Haider Mohsin" },
       {
         name: "description",
-        content: "Call, email, or ask the AI assistant about services and pricing.",
+        content: "Send a short project brief and choose how Haider should reply.",
       },
-      { property: "og:title", content: "Contact Haider Mohsin" },
+      { property: "og:title", content: "Start a project with Haider Mohsin" },
       {
         property: "og:description",
-        content: "Three direct ways to get the right answer and start a project.",
+        content: "Share your goals, choose a service lane, and get a personal follow-up.",
       },
     ],
   }),
@@ -42,40 +43,18 @@ function Contact() {
 
   return (
     <>
-      <PageHeader eyebrow="Contact" title="Start with a real conversation">
-        Pick the route that suits you. If the idea is still rough, the assistant can help shape it.
+      <PageHeader eyebrow="Start a project" title="A clear first step, no account required">
+        Send a short brief and I’ll follow up through the channel you choose. Budget and timing can
+        wait until we’ve agreed on the scope.
       </PageHeader>
 
       <section
         aria-label="Ways to contact Haider"
         className="mx-auto grid max-w-6xl gap-4 px-4 pb-14 pt-6 md:grid-cols-2"
       >
-        <article className="surface relative flex min-h-72 flex-col overflow-hidden border-primary/40 bg-primary/5 p-6 md:col-span-2 md:min-h-80 md:p-9">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-10 -top-14 h-64 w-64 rounded-full border border-primary/15"
-          />
-          <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Bot className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <p className="relative mt-8 font-mono text-xs uppercase tracking-[0.16em] text-primary">
-            The quickest place to start
-          </p>
-          <h2 className="relative mt-2 max-w-2xl font-display text-4xl font-extrabold md:text-6xl">
-            Bring the rough idea. Leave with a next step.
-          </h2>
-          <p className="relative mt-3 max-w-xl text-sm leading-6 text-muted-foreground md:text-base">
-            The assistant can find a fitting service, help draft a request, and answer questions
-            about pricing. AI replies instantly; I follow up personally by phone or email.
-          </p>
-          <Link
-            to="/assistant"
-            search={{ service: undefined }}
-            className="press relative mt-7 inline-flex h-12 w-fit items-center gap-2 rounded-md bg-primary px-5 font-semibold text-primary-foreground"
-          >
-            Ask the AI <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </article>
+        <div className="md:col-span-2">
+          <ProjectBriefForm />
+        </div>
 
         <ContactCard
           icon={<Phone className="h-5 w-5" aria-hidden="true" />}

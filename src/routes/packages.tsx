@@ -45,8 +45,9 @@ function PackagesPage() {
       <section className="mx-auto max-w-6xl px-4 pb-14 pt-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-            Platform connections have their own setup requirements. The package cards state what is
-            and isn’t included so you can choose with confidence.
+            Prices are shown in USD for international clients. Lahore and Pakistan-based clients can
+            request a PKR quote. Platform connections have their own setup requirements, and each
+            package states what is and isn’t included.
           </p>
           <Link
             to="/assistant"

@@ -16,6 +16,16 @@ describe("submission rules", () => {
         .success,
     ).toBe(false);
   });
+  it("requires authorization confirmation for security reviews", () => {
+    expect(submissionSchema.safeParse({ ...base, securityReview: true }).success).toBe(false);
+    expect(
+      submissionSchema.safeParse({
+        ...base,
+        securityReview: true,
+        authorizationConfirmed: true,
+      }).success,
+    ).toBe(true);
+  });
   it("treats a filled honeypot as a bot", () => {
     expect(isBot(submissionSchema.parse({ ...base, website: "spam.com" }))).toBe(true);
   });

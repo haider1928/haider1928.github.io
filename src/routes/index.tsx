@@ -6,6 +6,7 @@ import { Showcase } from "@/components/portal/Showcase";
 import { useVisitor } from "@/lib/visitor";
 import { useRef } from "react";
 import { ProjectArt } from "@/components/site/ProjectArt";
+import { ChatDemo } from "@/components/site/ChatDemo";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
 import { groupSkills } from "@/lib/skills";
@@ -90,29 +91,18 @@ function Home() {
             </p>
             <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
-                to="/assistant"
-                search={{ service: undefined }}
+                to="/contact"
                 className="press nudge inline-flex h-12 items-center gap-2 rounded-md bg-primary px-6 font-semibold text-primary-foreground"
               >
-                Try the AI advisor <ArrowRight className="nudge-arrow h-4 w-4" />
+                Start a project <ArrowRight className="nudge-arrow h-4 w-4" />
               </Link>
               <Link to="/services" className="font-medium underline underline-offset-4">
-                Browse services
-              </Link>
-              <Link to="/contact" className="font-medium underline underline-offset-4">
-                Start a project
+                Explore services
               </Link>
             </div>
           </div>
-          <div className="mx-auto w-full max-w-md md:max-w-none">
-            <img
-              src="/graphics/home/hero-illustration.svg"
-              alt="Connected shop, web, security, Python, and AI services"
-              className="h-auto w-full"
-              width="600"
-              height="440"
-              fetchPriority="high"
-            />
+          <div className="mx-auto w-full max-w-lg md:max-w-none">
+            <ChatDemo />
           </div>
         </div>
       </section>
@@ -201,11 +191,11 @@ function Home() {
       )}
 
       {projects.length > 0 && (
-        <Section title="My own projects" link={{ to: "/projects", label: "All projects" }}>
+        <Section title="Selected builds" link={{ to: "/projects", label: "View all work" }}>
           <ul className="grid gap-5 md:grid-cols-2">
             {projects.map((x) => (
-              <li key={x.slug} data-card className="surface overflow-hidden">
-                <div className="aspect-[5/3] w-full overflow-hidden">
+              <li key={x.slug} data-card className="surface group overflow-hidden">
+                <div className="home-project-cover aspect-[5/3] w-full overflow-hidden">
                   {x.screenshots?.length ? (
                     <Screenshots project={x} limit={1} />
                   ) : (
@@ -236,7 +226,9 @@ function Home() {
           className="overflow-hidden rounded-lg bg-[#11141b] bg-cover bg-center p-8 text-foreground md:p-14"
           style={{ backgroundImage: "url('/graphics/home/cta-band-background.svg')" }}
         >
-          <h2 className="text-5xl font-extrabold text-primary md:text-7xl">Have something in mind?</h2>
+          <h2 className="text-5xl font-extrabold text-primary md:text-7xl">
+            Have something in mind?
+          </h2>
           <p className="mt-3 max-w-lg text-foreground/80">
             Tell me what you need. Even a rough idea is enough to start.
           </p>

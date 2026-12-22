@@ -43,7 +43,7 @@ export function SiteFooter() {
             </li>
             <li>
               <Link to="/packages" className="hover:text-foreground">
-                Packages
+                Pricing
               </Link>
             </li>
             <li>
@@ -57,7 +57,7 @@ export function SiteFooter() {
             </li>
             <li>
               <Link to="/projects" className="hover:text-foreground">
-                Projects
+                Work
               </Link>
             </li>
             <li>

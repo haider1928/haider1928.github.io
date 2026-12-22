@@ -150,14 +150,16 @@ export function ProjectCard({
       params={{ slug: project.slug }}
       className={`surface lift group flex flex-col p-6 ${highlight ? "shadow-glow" : ""}`}
     >
-      <div className="aspect-[5/3] overflow-hidden">
+      <div className="project-cover aspect-[5/3] overflow-hidden">
         <img
           src={projectArtworkPath(project.slug)}
           alt=""
           aria-hidden="true"
           loading="lazy"
-          className="h-full w-full object-cover"
+          className="project-cover__image h-full w-full object-cover"
         />
+        <span className="project-cover__label">PROJECT PREVIEW</span>
+        <ArrowUpRight className="project-cover__arrow h-4 w-4" aria-hidden="true" />
       </div>
       <div className="flex items-center gap-2">
         <span
@@ -198,6 +200,7 @@ export function Screenshots({ project, limit }: { project: Project; limit?: numb
 }
 
 export function PageHeader({
+  eyebrow,
   title,
   children,
 }: {
@@ -208,6 +211,7 @@ export function PageHeader({
   return (
     <section className="relative overflow-hidden border-b border-border">
       <div className="relative mx-auto max-w-6xl px-4 py-14 md:py-20">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-primary">{eyebrow}</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
         {children && <div className="mt-4 max-w-2xl text-muted-foreground">{children}</div>}
       </div>
