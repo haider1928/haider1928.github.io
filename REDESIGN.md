@@ -6,9 +6,15 @@ Make haidermohsin.com more persuasive for international clients while remaining 
 
 **Designed, not generated:** every visual and animation should feel deliberately art-directed and tied to real product behavior. Prefer authentic, sanitized project UI and custom composition over generic AI imagery, template-like effects, or decoration without a purpose. Never invent client outcomes, adoption, or performance metrics.
 
+## Session 1 — Hero
+
+Three headlines were considered: “I build software that works.”, “I build custom systems for businesses.”, and “Software, AI, and security—built to work together.” The plainest strong option is **“I build software / that works.”**
+
+The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. The laptop uses the supplied straight-on transparent cutout with original abstract system-map artwork on its screen, not a website or screenshot from Haider's GitHub. Real BoardReady screenshots from the public [BoardReady repository](https://github.com/haider1928/BoardReady) appear independently beside it and crossfade; reduced-motion users see a static screenshot. Their corners are clipped into a rounded frame. No BoardReady recording is needed. `ChatDemo.tsx` remains in the project for Session 3.
+
 ## Six-point plan
 
-1. **Strengthen the positioning and hero.** Lead with clear, credible value for international buyers and make the three service lanes easy to understand. Use real project UI as the hero proof when approved visuals are available; until then, label any illustrative interaction as a scripted demo.
+1. **Strengthen the positioning and hero.** Lead with clear, credible value for international buyers and make the three service lanes easy to understand. The hero pairs a supplied transparent laptop cutout showing original system-map artwork with independent BoardReady screenshot proof.
 2. **Clarify the service paths.** Explain custom software, custom AI systems, and authorized security reviews as distinct offerings, with a relevant next step for each. Keep security-review authorization explicit and agree scope before any testing.
 3. **Make selected work compelling and honest.** Present independent builds and demos as such, explain Haider's contribution, and use distinctive project/service covers grounded in real product interfaces. Do not imply client work or results that have not been verified.
 4. **Simplify navigation and project intake.** Make Services, Work, Pricing, and About the primary navigation, with a prominent Start a project action. Keep secondary destinations accessible. Let guests submit a brief; require name, reply method, service lane, and a short description, with budget and timeline optional. Autofill profile details for signed-in users where available.
@@ -21,7 +27,10 @@ The authenticated client portal and admin experience are a separate later phase,
 
 ### Done in the current work
 
-- Replaced the homepage's static hero illustration with an Instagram-style scripted conversation replay. It is labeled as a scripted demo, supports pause, and renders a static version for reduced-motion preferences.
+- Replaced the crowded homepage hero with a two-line headline, concise service sentence, one main action, one work link, a transparent laptop cutout showing original system-map artwork, and framed independent BoardReady screenshots.
+- Captured and reviewed the hero at 1366x650 and 390x844; the laptop and phone remain fully visible at both sizes.
+- `bun run typecheck` and `bun run build` pass.
+- Kept the Instagram-style scripted conversation replay in `ChatDemo.tsx` for Session 3; it is no longer part of the hero.
 - Added a guest-friendly project brief form with optional budget/timeline, signed-in profile autofill, and an authorization confirmation for security-review requests; authorization is validated server-side.
 - Simplified the primary header navigation and made Start a project the prominent action; retained secondary destinations in More and updated footer labels.
 - Changed the featured-work heading to “Selected builds,” added a project-cover hover treatment, and made page-header eyebrows visible.
@@ -30,15 +39,15 @@ The authenticated client portal and admin experience are a separate later phase,
 
 ### Partly done
 
-- **Hero and demo proof:** the animation is a clearly labeled scripted prototype, not a recording or live connection to the Instagram bot. Replace or refine its content only after reviewing approved, sanitized examples.
+- **Later demo proof:** `ChatDemo.tsx` remains a clearly labeled scripted prototype, not a recording or live connection to the Instagram bot. Review approved, sanitized examples before Session 3.
 - **Work visuals:** a hover treatment exists, but the final custom project/service covers and authentic UI-based thumbnails are still needed.
 - **Intake and pricing:** the form behavior and USD/PKR note are in place; detailed service-path copy, package inclusions, and the broader public conversion flow still need review.
-- **Motion:** the first interaction and cover effects are implemented, but mobile, keyboard, and visual behavior have not been fully verified.
+- **Motion:** the hero has been checked at 1366x650 and 390x844; the full site still needs keyboard and mobile-visual verification.
 
 ### Next
 
 1. Review sanitized Telegram and Instagram bot screenshots or transcripts, then make the scripted replay accurate to the approved demo behavior without exposing customer or private framework data.
-2. Source BoardReady visuals from its public repository and create distinctive, product-grounded thumbnails. Confirm labels and current status before presenting other builds.
+2. Confirm project labels and current status before presenting other builds.
 3. Refine the three service pages and pricing details, keeping claims factual and security authorization clear.
 4. Verify the complete public flow on mobile and desktop, including keyboard interaction and reduced-motion behavior; fix any issues found.
 5. Keep the authenticated client portal for its separately scoped phase.
@@ -50,14 +59,19 @@ The authenticated client portal and admin experience are a separate later phase,
 - `src/components/site/SiteHeader.tsx` — simplified primary navigation, More menu, and project CTA.
 - `src/components/site/SiteFooter.tsx` — Work and Pricing destination labels.
 - `src/components/site/cards.tsx` — project-cover hover treatment and page-header eyebrow rendering.
-- `src/routes/index.tsx` — homepage hero and CTA, Selected builds heading, and cover grouping.
+- `src/routes/index.tsx` — simplified homepage hero; transparent laptop cutout showing original artwork and independent BoardReady screenshots; Selected builds heading and cover grouping.
+- `src/styles.css` — laptop cutout layout, rounded BoardReady image frame, and reduced-motion behavior.
+- `src/lib/seed.ts` — plain two-line hero headline and concise service description.
+- `public/media/hero-laptop.png` - supplied transparent laptop cutout, cleaned and composed with original screen artwork.
+- `public/media/hero-screen-art.svg` - editable source for the original abstract system-map screen artwork.
+- `public/media/boardready-homescreen.png` and `public/media/boardready-quiz.png` — real UI screenshots from the public BoardReady repository.
 - `src/routes/contact.tsx` — project brief as the primary contact path with direct alternatives retained.
 - `src/routes/packages.tsx` — USD pricing and PKR-on-request clarification.
 - `src/styles.css` — conversation, menu, cover, and motion styles.
 - `src/lib/submission-schema.ts` — server-side security-review authorization fields and validation.
 - `src/test/submission.test.ts` — authorization validation regression coverage.
 
-No dependency manifests, seed content, generated SQL, or live-site data were changed.
+No dependency manifests or live-site data were changed. The generated setup SQL is regenerated from `src/lib/seed.ts`.
 
 ## Decisions and reasons
 
@@ -66,6 +80,7 @@ No dependency manifests, seed content, generated SQL, or live-site data were cha
 - **Project brief as the main conversion:** collects enough information to respond while allowing guest access and keeping budget/timeline optional.
 - **USD publicly, PKR quote on request:** preserves the agreed international pricing presentation and local flexibility.
 - **Selected builds and explicit demo labels:** provides proof without implying unverified client relationships or outcomes.
+- **Plain hero headline and distinct visuals:** makes the offer immediately legible, keeps BoardReady outside the laptop, and avoids using a personal GitHub website screenshot on the laptop.
 - **A distinctive scripted chat interaction, not a fake live chat:** gives the hero motion while staying honest until authentic bot material is reviewed.
 - **Authorization confirmation for security requests:** establishes a server-validated guardrail; it does not authorize or initiate testing by itself.
 - **Portal deferred:** keeps the current scope focused on public acquisition; authenticated portal workflows have not been reviewed in this phase.
@@ -85,7 +100,6 @@ No dependency manifests, seed content, generated SQL, or live-site data were cha
 ## Still needed from Haider
 
 - Sanitized screenshots or short transcripts from the Telegram demos (Acme Clinic and Bella Bridal) and the Instagram Haider Mohsin demo bot. Show only data approved for public use; remove patient/customer identifiers and private framework details. These will be references for accurate visuals, not automatically published screenshots.
-- BoardReady screenshots or approval to source suitable screenshots from its public repository.
 - Confirmation of the current status and permitted public description of any project before it is featured. Do not promote Ozmed as a flagship project based on the current direction.
 
 ## Guardrails

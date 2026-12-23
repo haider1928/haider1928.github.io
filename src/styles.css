@@ -188,22 +188,14 @@ h1 {
   scale: 0.97;
 }
 
-/* Hero headline: words rise out of their own mask. Delays shrink (set inline). */
-.hero-mask {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+.hero-title {
+  animation: hero-title-in 500ms var(--ease-out) backwards;
+  white-space: pre-line;
 }
-.hero-word {
-  display: inline-block;
-  animation: word-up 500ms var(--ease-out) backwards;
-  animation-delay: var(--d, 80ms);
-}
-@keyframes word-up {
+@keyframes hero-title-in {
   from {
-    transform: translateY(112%);
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 .hero-follow {
@@ -224,31 +216,74 @@ h1 {
   mask-image: radial-gradient(75% 90% at 50% 0%, #000 20%, transparent 75%);
   pointer-events: none;
 }
-/* Availability dot with a slow sonar ping */
-.status-dot {
-  position: relative;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: var(--success);
+
+.hero-showcase {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6.25rem, 22%, 9rem);
+  align-items: end;
+  gap: clamp(0.5rem, 2vw, 1.25rem);
 }
-.status-dot::after {
+.hero-laptop {
+  position: relative;
+  min-width: 0;
+  filter: drop-shadow(0 22px 28px rgb(5 10 18 / 18%));
+}
+.hero-laptop__photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hero-boardready {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 361 / 751;
+  margin-bottom: 4%;
+  overflow: hidden;
+  border-radius: clamp(1.1rem, 6vw, 1.8rem);
+  filter: drop-shadow(0 16px 24px rgb(5 10 18 / 22%));
+}
+.hero-boardready::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid rgb(226 233 237 / 78%);
+  border-radius: inherit;
   content: "";
+  pointer-events: none;
+}
+.hero-boardready__shot {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: inherit;
-  animation: ping 2.6s var(--ease-out) infinite;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-@keyframes ping {
-  from {
-    transform: scale(1);
-    opacity: 0.7;
+.hero-boardready__shot--first {
+  animation: boardready-screens 12s ease-in-out infinite;
+}
+.hero-boardready__shot--second {
+  animation: boardready-screens 12s ease-in-out -6s infinite;
+}
+@keyframes boardready-screens {
+  0%,
+  42% {
+    opacity: 1;
   }
-  to {
-    transform: scale(3.2);
+  50%,
+  92% {
     opacity: 0;
   }
+  100% {
+    opacity: 1;
+  }
+}
+.hero-device__frame {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 /* Rows: the rule is drawn as the row scrolls in; the title slides on hover */
@@ -346,14 +381,21 @@ h1 {
 
 /* Reduced motion: no travel or scaling. Short fades keep entrances readable. */
 @media (prefers-reduced-motion: reduce) {
-  .hero-word,
+  .hero-title,
   .hero-follow {
     animation: fade-only 400ms ease backwards;
   }
   .row::before,
-  .fill,
-  .status-dot::after {
+  .fill {
     animation: none;
+  }
+  .hero-boardready__shot--first {
+    animation: none;
+    opacity: 1;
+  }
+  .hero-boardready__shot--second {
+    animation: none;
+    opacity: 0;
   }
   .press:active {
     scale: none;

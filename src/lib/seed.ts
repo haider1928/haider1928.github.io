@@ -15,9 +15,9 @@ import type {
 export const seedSettings: Settings = {
   site_name: "Haider Mohsin",
   hero_eyebrow: "Independent builder · Connected systems · Lahore",
-  hero_title: "Make every part of your business talk.",
+  hero_title: "I build software\nthat works.",
   hero_subtitle:
-    "Web apps, AI agents, bookings, payments, Instagram, WhatsApp and backend systems—connected around how your business actually works.",
+    "Custom software, AI systems, and authorized security reviews—built personally for your business.",
   email: "hello@haidermohsin.com",
   whatsapp_number: "923054761992",
   whatsapp_message: "Hi Haider, I found you on haidermohsin.com and wanted to ask about",

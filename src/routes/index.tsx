@@ -6,10 +6,8 @@ import { Showcase } from "@/components/portal/Showcase";
 import { useVisitor } from "@/lib/visitor";
 import { useRef } from "react";
 import { ProjectArt } from "@/components/site/ProjectArt";
-import { ChatDemo } from "@/components/site/ChatDemo";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
-import { groupSkills } from "@/lib/skills";
 import { offerAccent } from "@/lib/palette";
 
 export const Route = createFileRoute("/")({
@@ -55,38 +53,17 @@ function Home() {
     .sort((a, b) => Number(match(b.purpose_keys)) - Number(match(a.purpose_keys)))
     .slice(0, 3);
   const projects = data.projects.filter((x) => x.featured);
-  const skills = groupSkills(s.skills);
-  const heroWords = s.hero_title.split(" ");
 
   return (
     <div ref={page}>
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden border-b border-border">
         <div className="hero-grid" aria-hidden />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-10 md:grid-cols-[1.05fr_0.95fr] md:pt-14">
-          <div>
-            <p className="hero-follow inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 font-mono text-xs text-muted-foreground">
-              <span className="status-dot" aria-hidden />
-              {s.availability} · {s.location}
-            </p>
-            <h1 className="mt-5 font-display text-[clamp(3.2rem,min(12.5vw,15svh),6.5rem)] font-black leading-[0.86] tracking-tight md:text-[clamp(3.4rem,min(7.4vw,15svh),7.5rem)]">
-              {heroWords.map((w, i) => (
-                <span key={i}>
-                  <span className="hero-mask">
-                    <span
-                      className="hero-word"
-                      style={
-                        {
-                          "--d": `${Math.round(40 + 260 * Math.sqrt(i / Math.max(1, heroWords.length - 1)))}ms`,
-                        } as React.CSSProperties
-                      }
-                    >
-                      {w}
-                    </span>
-                  </span>{" "}
-                </span>
-              ))}
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:min-h-[calc(100svh-4rem)] md:grid-cols-[0.9fr_1.1fr] md:gap-0 md:py-8">
+          <div className="relative z-10">
+            <h1 className="hero-title whitespace-pre-line font-display text-[clamp(3.2rem,5vw,4.75rem)] font-black leading-[0.9] tracking-[-0.055em]">
+              {s.hero_title}
             </h1>
-            <p className="hero-follow mt-6 max-w-xl text-lg text-muted-foreground">
+            <p className="hero-follow mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
               {s.hero_subtitle}
             </p>
             <div className="hero-follow mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -96,34 +73,34 @@ function Home() {
               >
                 Start a project <ArrowRight className="nudge-arrow h-4 w-4" />
               </Link>
-              <Link to="/services" className="font-medium underline underline-offset-4">
-                Explore services
+              <Link to="/projects" className="font-medium underline underline-offset-4">
+                View my work
               </Link>
             </div>
           </div>
-          <div className="mx-auto w-full max-w-lg md:max-w-none">
-            <ChatDemo />
-          </div>
+          <figure
+            className="hero-showcase mx-auto w-full max-w-[42rem]"
+            role="img"
+            aria-label="A laptop showing original abstract artwork, with BoardReady app screenshots shown separately"
+          >
+            <div className="hero-laptop">
+              <img className="hero-laptop__photo" src="/media/hero-laptop.png" alt="" />
+            </div>
+            <div className="hero-boardready" aria-hidden="true">
+              <img
+                className="hero-boardready__shot hero-boardready__shot--first"
+                src="/media/boardready-homescreen.png"
+                alt=""
+              />
+              <img
+                className="hero-boardready__shot hero-boardready__shot--second"
+                src="/media/boardready-quiz.png"
+                alt=""
+              />
+            </div>
+          </figure>
         </div>
       </section>
-
-      {skills.length > 0 && (
-        <dl
-          aria-label="Skills"
-          className="mx-auto grid max-w-6xl gap-4 border-y border-border px-4 py-5 md:grid-cols-3 md:gap-8"
-        >
-          {skills.map((g) => (
-            <div key={g.name} className="border-l-2 pl-3" style={{ borderColor: g.color }}>
-              <dt className="font-display text-2xl font-extrabold" style={{ color: g.color }}>
-                {g.name}
-              </dt>
-              <dd className="mt-1 font-mono text-sm leading-relaxed text-muted-foreground">
-                {g.items.join(" · ")}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
 
       <Showcase />
 

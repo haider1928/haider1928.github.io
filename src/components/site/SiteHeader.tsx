@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandMark } from "./BrandMark";
@@ -20,6 +20,7 @@ const secondaryNav = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const isHome = useLocation({ select: (location) => location.pathname === "/" });
   const sb = getSupabase();
   const assistantTo = session ? "/app/assistant" : "/assistant";
   useEffect(() => {
@@ -87,12 +88,14 @@ export function SiteHeader() {
           </details>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            to="/contact"
-            className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            Start a project
-          </Link>
+          {!isHome && (
+            <Link
+              to="/contact"
+              className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Start a project
+            </Link>
+          )}
           <button
             className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border lg:hidden"
             onClick={() => setOpen((o) => !o)}
