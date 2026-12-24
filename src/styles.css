@@ -188,6 +188,22 @@ h1 {
   scale: 0.97;
 }
 
+.site-hero {
+  background-color: #15181d;
+}
+.site-hero::before {
+  position: absolute;
+  inset: 10% 0 0 52%;
+  background: radial-gradient(
+    ellipse at 52% 54%,
+    rgb(194 242 102 / 9%) 0%,
+    rgb(194 242 102 / 5%) 35%,
+    transparent 74%
+  );
+  content: "";
+  pointer-events: none;
+}
+
 .hero-title {
   animation: hero-title-in 500ms var(--ease-out) backwards;
   white-space: pre-line;
@@ -208,17 +224,9 @@ h1 {
   }
 }
 
-/* Hero backdrop: a faint dot grid */
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  background-image: url("/graphics/patterns/dot-grid.svg");
-  mask-image: radial-gradient(75% 90% at 50% 0%, #000 20%, transparent 75%);
-  pointer-events: none;
-}
-
 .hero-showcase {
   position: relative;
+  z-index: 1;
   min-width: 0;
   width: 100%;
   max-width: 30.75rem;
@@ -233,20 +241,36 @@ h1 {
   width: 100%;
   height: auto;
 }
+.hero-laptop__screen {
+  position: absolute;
+  top: 21.3%;
+  left: 23.25%;
+  z-index: 1;
+  display: block;
+  width: 71.1%;
+  height: 38.6%;
+  clip-path: polygon(0 0, 100% 7.8%, 100% 100%, 0 100%);
+  object-fit: fill;
+}
 .hero-boardready {
   position: absolute;
   z-index: 2;
-  right: 1%;
-  bottom: 6%;
+  right: -9%;
+  bottom: 5%;
   display: block;
-  width: clamp(5.25rem, 20%, 7.5rem);
+  width: clamp(7rem, 27%, 10.125rem);
   height: auto;
-  filter: drop-shadow(0 16px 24px rgb(5 10 18 / 22%));
+  filter: drop-shadow(0 16px 24px rgb(5 10 18 / 18%));
 }
 
 @media (max-width: 767px) {
   .hero-showcase {
     max-width: 18.75rem;
+    padding-bottom: clamp(1.75rem, 4vw, 3rem);
+  }
+  .hero-boardready {
+    right: 1%;
+    bottom: 0;
   }
 }
 

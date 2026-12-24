@@ -10,7 +10,7 @@ Make haidermohsin.com more persuasive for international clients while remaining 
 
 Three headlines were considered: “I build software that works.”, “I build custom systems for businesses.”, and “Software, AI, and security—built to work together.” The plainest strong option is **“I build software / that works.”**
 
-The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. It uses the user-supplied laptop image with its coffee shop storefront on screen, plus the user-supplied BoardReady phone screenshot. Both image files are copied unchanged; CSS only places and scales them. `ChatDemo.tsx` remains in the project for Session 3.
+The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. It uses the user-supplied laptop image, a real Roast & Bean demo-page screenshot fitted to its display, and a rounded transparent cutout derived from the supplied BoardReady phone screenshot. The original source images remain unchanged. `ChatDemo.tsx` remains in the project for Session 3.
 
 ## Six-point plan
 
@@ -29,7 +29,7 @@ The authenticated client portal and admin experience are a separate later phase,
 
 - Replaced the crowded homepage hero with a two-line headline, concise service sentence, one main action, one work link, and the supplied laptop and BoardReady phone images.
 - Enlarged the laptop about 20%, restored the desktop-only navigation CTA, and removed the empty bottom rule.
-- Copied the user-supplied images byte-for-byte under descriptive names; no image editing was performed.
+- Kept the user-supplied source images unchanged; the hero now uses a transparent rounded PNG cutout derived from the BoardReady phone JPEG.
 - Replaced the first supplied phone visual with the user's latest BoardReady phone image, also copied unchanged.
 - Captured and reviewed the hero at 1366x650 and 390x844; the laptop remains visible at both sizes.
 - `bun run typecheck` and `bun run build` pass.
@@ -39,6 +39,10 @@ The authenticated client portal and admin experience are a separate later phase,
 - Changed the featured-work heading to “Selected builds,” added a project-cover hover treatment, and made page-header eyebrows visible.
 - Clarified on the packages page that prices are in USD and PKR quotes are available on request.
 - Updated the contact page to lead with the project brief while retaining direct contact alternatives.
+- Replaced the hero's dot grid with a solid `#15181D` field and a restrained lime radial glow behind the laptop.
+- Built an interactive, clearly labeled Roast & Bean storefront demo with sample coffee products and a non-checkout cart interaction; captured its desktop page for the laptop display.
+- Fit the storefront screenshot to the laptop's screen area and enlarged the BoardReady phone while keeping its source JPEG intact and the derived PNG's outside pixels transparent.
+- Captured and reviewed the hero at 1366×650 and 390×844; verified the 390px document has no horizontal overflow.
 
 ### Partly done
 
@@ -67,6 +71,10 @@ The authenticated client portal and admin experience are a separate later phase,
 - `src/lib/seed.ts` — plain two-line hero headline and concise service description.
 - `public/media/hero-laptop-coffee.png` - user-supplied laptop image, copied unchanged.
 - `public/media/hero-boardready-phone.jpeg` - latest user-supplied BoardReady phone image, copied unchanged.
+- `public/media/hero-boardready-phone-cutout.png` — rounded transparent cutout derived from the unchanged BoardReady source JPEG.
+- `public/media/roast-bean-screen.png` — desktop screenshot of the interactive Roast & Bean demo page.
+- `public/demos/roast-bean.html` — local, labeled storefront demo with sample products and a disabled checkout.
+- Roast & Bean photos are from Unsplash under the [Unsplash License](https://unsplash.com/license): [photo 1498804103079-a6351b050096](https://images.unsplash.com/photo-1498804103079-a6351b050096), [photo 1559056199-641a0ac8b55e](https://images.unsplash.com/photo-1559056199-641a0ac8b55e), [photo 1447933601403-0c6688de566e](https://images.unsplash.com/photo-1447933601403-0c6688de566e), and [photo 1511920170033-f8396924c348](https://images.unsplash.com/photo-1511920170033-f8396924c348).
 - `public/media/hero-laptop.png` and `public/media/hero-screen-art.svg` - earlier laptop visual assets retained but no longer used in the hero.
 - `public/media/boardready-homescreen.png` and `public/media/boardready-quiz.png` — original phone screenshots from the public BoardReady repository, retained for later use.
 - `src/routes/contact.tsx` — project brief as the primary contact path with direct alternatives retained.
@@ -92,8 +100,10 @@ No dependency manifests or live-site data were changed. The generated setup SQL 
 
 ## Validation status
 
-- `bun run typecheck` — passed.
+- `bun run typecheck` — passed on the current worktree.
 - `bun run build` — passed; emitted existing route-export and `vite-tsconfig-paths` optimization/configuration notices.
+- The hero was captured at 1366x650 and 390x844; the mobile document width remains 390px.
+- The Roast & Bean demo's Add to bag interaction was exercised locally; checkout remains disabled.
 - Focused submission tests — passed (5 tests), including the security authorization requirement.
 - Changed-file ESLint — passed with a fast-refresh warning in `src/components/site/cards.tsx`.
 - `git diff --check` — passed.

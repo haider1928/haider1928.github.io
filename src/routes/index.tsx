@@ -56,8 +56,7 @@ function Home() {
 
   return (
     <div ref={page}>
-      <section className="relative overflow-hidden">
-        <div className="hero-grid" aria-hidden />
+      <section className="site-hero relative overflow-hidden">
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:min-h-[calc(100svh-4rem)] md:grid-cols-[0.9fr_1.1fr] md:gap-0 md:py-8">
           <div className="relative z-10">
             <h1 className="hero-title whitespace-pre-line font-display text-[clamp(3.2rem,5vw,4.75rem)] font-black leading-[0.9] tracking-[-0.055em]">
@@ -85,8 +84,18 @@ function Home() {
           >
             <div className="hero-laptop">
               <img className="hero-laptop__photo" src="/media/hero-laptop-coffee.png" alt="" />
+              <img
+                className="hero-laptop__screen"
+                src="/media/roast-bean-screen.png"
+                alt=""
+                aria-hidden="true"
+              />
             </div>
-            <img className="hero-boardready" src="/media/hero-boardready-phone.jpeg" alt="" />
+            <img
+              className="hero-boardready"
+              src="/media/hero-boardready-phone-cutout.png"
+              alt=""
+            />
           </figure>
         </div>
       </section>

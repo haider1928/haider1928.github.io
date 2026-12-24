@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A small demo storefront for Roast & Bean, a neighborhood coffee roaster."
+    />
+    <title>Roast & Bean — Coffee for slow mornings</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #32271f;
+        --muted: #77685d;
+        --paper: #f7f3eb;
+        --cream: #efe7d9;
+        --line: #ded4c5;
+        --coffee: #593923;
+        --copper: #b66c43;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Instrument Sans", "Segoe UI", sans-serif;
+      }
+      a { color: inherit; text-decoration: none; }
+      .demo-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        background: #34291f;
+        color: #f7f3eb;
+        font: 600 11px/1.2 "Segoe UI", sans-serif;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+      }
+      .demo-bar span { color: #d7a06e; margin-right: 8px; }
+      .topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 82px;
+        padding: 0 7.3%;
+        border-bottom: 1px solid var(--line);
+        background: #fbf8f2;
+      }
+      .brand {
+        font: 800 24px/1 Georgia, serif;
+        letter-spacing: -.055em;
+      }
+      .brand em { color: var(--copper); font-style: normal; }
+      nav { display: flex; gap: 34px; color: #594c41; font-size: 13px; }
+      .bag { font-size: 13px; font-weight: 700; }
+      .bag strong { display: inline-grid; place-items: center; width: 23px; height: 23px; margin-left: 6px; border: 1px solid var(--line); border-radius: 50%; }
+      .hero {
+        display: grid;
+        grid-template-columns: .88fr 1.12fr;
+        min-height: 360px;
+        overflow: hidden;
+        background: #eee5d7;
+      }
+      .hero-copy { align-self: center; padding: 38px 0 40px 10.5%; }
+      .eyebrow {
+        margin: 0 0 14px;
+        color: var(--copper);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+      }
+      h1 {
+        max-width: 470px;
+        margin: 0;
+        font: 700 clamp(38px, 4vw, 58px)/.98 Georgia, serif;
+        letter-spacing: -.055em;
+      }
+      .hero-copy > p:not(.eyebrow) { max-width: 355px; margin: 17px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+      .shop-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 17px;
+        border-radius: 3px;
+        background: var(--coffee);
+        color: white;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .hero-photo { min-height: 360px; background: url("https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=1400&q=85") center 55%/cover; }
+      .catalog { padding: 26px 7.3% 30px; }
+      .catalog-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 16px; }
+      .catalog-head p { margin: 0 0 5px; color: var(--copper); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+      h2 { margin: 0; font: 700 27px/1.05 Georgia, serif; letter-spacing: -.04em; }
+      .catalog-head small { color: var(--muted); font-size: 11px; }
+      .products { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .product { overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: #fbf8f2; }
+      .product-photo { height: 132px; background-position: center; background-size: cover; }
+      .photo-one { background-image: url("https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=780&q=80"); }
+      .photo-two { background-image: url("https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=780&q=80"); }
+      .photo-three { background-image: url("https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=780&q=80"); }
+      .product-info { padding: 11px 12px 12px; }
+      .origin { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+      .product-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
+      .product h3 { margin: 0; font: 700 15px/1.15 Georgia, serif; }
+      .price { color: var(--coffee); font-size: 12px; font-weight: 700; }
+      .product-info > p { margin: 6px 0 10px; color: var(--muted); font-size: 10px; }
+      .add {
+        min-height: 27px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 2px;
+        background: var(--coffee);
+        color: white;
+        font: 600 10px/1 "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+      .note { padding: 11px 7.3% 16px; color: var(--muted); font-size: 10px; }
+      @media (max-width: 700px) {
+        .topline { height: 68px; padding: 0 5%; }
+        nav { display: none; }
+        .hero { grid-template-columns: 1fr; }
+        .hero-copy { padding: 34px 7%; }
+        .hero-photo { min-height: 220px; }
+        .catalog { padding: 24px 5%; }
+        .products { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-bar"><span>DEMO</span> A small-batch roast, made for your morning</div>
+    <header class="topline">
+      <a class="brand" href="#top" aria-label="Roast and Bean home">roast <em>&</em> bean</a>
+      <nav aria-label="Main navigation">
+        <a href="#coffee">Coffee</a>
+        <a href="#coffee">Our process</a>
+        <a href="#coffee">Our story</a>
+      </nav>
+      <div class="bag" aria-live="polite">Your bag <strong id="bag-count">0</strong></div>
+    </header>
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Good coffee, thoughtfully sourced</p>
+          <h1>Make room for a slower morning.</h1>
+          <p>Freshly roasted, single-origin coffee from growers we know and trust. Packed with care in small batches.</p>
+          <a class="shop-link" href="#coffee">Find your next cup <span aria-hidden="true">&nbsp;↗</span></a>
+        </div>
+        <div class="hero-photo" role="img" aria-label="Coffee beans and a fresh pour-over"></div>
+      </section>
+      <section class="catalog" id="coffee" aria-labelledby="coffee-title">
+        <div class="catalog-head">
+          <div><p>Roasted this week</p><h2 id="coffee-title">A few good things</h2></div>
+          <small>Whole bean · 250 g</small>
+        </div>
+        <div class="products">
+          <article class="product">
+            <div class="product-photo photo-one" role="img" aria-label="Freshly roasted coffee beans"></div>
+            <div class="product-info"><span class="origin">Colombia · Huila</span><div class="product-row"><h3>La Esperanza</h3><span class="price">$18</span></div><p>Caramel · orange · almond</p><button class="add" type="button">Add to bag</button></div>
+          </article>
+          <article class="product">
+            <div class="product-photo photo-two" role="img" aria-label="A cup of freshly brewed coffee"></div>
+            <div class="product-info"><span class="origin">Ethiopia · Sidama</span><div class="product-row"><h3>Daybreak</h3><span class="price">$21</span></div><p>Peach · jasmine · honey</p><button class="add" type="button">Add to bag</button></div>
+          </article>
+          <article class="product">
+            <div class="product-photo photo-three" role="img" aria-label="Coffee being prepared by hand"></div>
+            <div class="product-info"><span class="origin">House blend · seasonal</span><div class="product-row"><h3>Sunday Best</h3><span class="price">$16</span></div><p>Chocolate · plum · brown sugar</p><button class="add" type="button">Add to bag</button></div>
+          </article>
+        </div>
+      </section>
+      <div class="note">A design and shopping-flow demo. Checkout is disabled; no orders are processed.</div>
+    </main>
+    <script>
+      let count = 0;
+      document.querySelectorAll(".add").forEach((button) => {
+        button.addEventListener("click", () => {
+          count += 1;
+          document.querySelector("#bag-count").textContent = String(count);
+          button.textContent = "Added";
+          window.setTimeout(() => { button.textContent = "Add to bag"; }, 1000);
+        });
+      });
+    </script>
+  </body>
+</html>
