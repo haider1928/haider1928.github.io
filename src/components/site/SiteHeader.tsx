@@ -88,14 +88,14 @@ export function SiteHeader() {
           </details>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {!isHome && (
-            <Link
-              to="/contact"
-              className="press inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            >
-              Start a project
-            </Link>
-          )}
+          <Link
+            to="/contact"
+            className={`press h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground ${
+              isHome ? "hidden lg:inline-flex" : "inline-flex"
+            }`}
+          >
+            Start a project
+          </Link>
           <button
             className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border lg:hidden"
             onClick={() => setOpen((o) => !o)}

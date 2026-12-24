@@ -10,11 +10,11 @@ Make haidermohsin.com more persuasive for international clients while remaining 
 
 Three headlines were considered: “I build software that works.”, “I build custom systems for businesses.”, and “Software, AI, and security—built to work together.” The plainest strong option is **“I build software / that works.”**
 
-The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. The laptop uses the supplied straight-on transparent cutout with original abstract system-map artwork on its screen, not a website or screenshot from Haider's GitHub. Real BoardReady screenshots from the public [BoardReady repository](https://github.com/haider1928/BoardReady) appear independently beside it and crossfade; reduced-motion users see a static screenshot. Their corners are clipped into a rounded frame. No BoardReady recording is needed. `ChatDemo.tsx` remains in the project for Session 3.
+The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. It uses the user-supplied laptop image with its coffee shop storefront on screen, plus the user-supplied BoardReady phone screenshot. Both image files are copied unchanged; CSS only places and scales them. `ChatDemo.tsx` remains in the project for Session 3.
 
 ## Six-point plan
 
-1. **Strengthen the positioning and hero.** Lead with clear, credible value for international buyers and make the three service lanes easy to understand. The hero pairs a supplied transparent laptop cutout showing original system-map artwork with independent BoardReady screenshot proof.
+1. **Strengthen the positioning and hero.** Lead with clear, credible value for international buyers and make the three service lanes easy to understand. The hero pairs the user-supplied laptop image with the latest supplied BoardReady phone image.
 2. **Clarify the service paths.** Explain custom software, custom AI systems, and authorized security reviews as distinct offerings, with a relevant next step for each. Keep security-review authorization explicit and agree scope before any testing.
 3. **Make selected work compelling and honest.** Present independent builds and demos as such, explain Haider's contribution, and use distinctive project/service covers grounded in real product interfaces. Do not imply client work or results that have not been verified.
 4. **Simplify navigation and project intake.** Make Services, Work, Pricing, and About the primary navigation, with a prominent Start a project action. Keep secondary destinations accessible. Let guests submit a brief; require name, reply method, service lane, and a short description, with budget and timeline optional. Autofill profile details for signed-in users where available.
@@ -27,8 +27,11 @@ The authenticated client portal and admin experience are a separate later phase,
 
 ### Done in the current work
 
-- Replaced the crowded homepage hero with a two-line headline, concise service sentence, one main action, one work link, a transparent laptop cutout showing original system-map artwork, and framed independent BoardReady screenshots.
-- Captured and reviewed the hero at 1366x650 and 390x844; the laptop and phone remain fully visible at both sizes.
+- Replaced the crowded homepage hero with a two-line headline, concise service sentence, one main action, one work link, and the supplied laptop and BoardReady phone images.
+- Enlarged the laptop about 20%, restored the desktop-only navigation CTA, and removed the empty bottom rule.
+- Copied the user-supplied images byte-for-byte under descriptive names; no image editing was performed.
+- Replaced the first supplied phone visual with the user's latest BoardReady phone image, also copied unchanged.
+- Captured and reviewed the hero at 1366x650 and 390x844; the laptop remains visible at both sizes.
 - `bun run typecheck` and `bun run build` pass.
 - Kept the Instagram-style scripted conversation replay in `ChatDemo.tsx` for Session 3; it is no longer part of the hero.
 - Added a guest-friendly project brief form with optional budget/timeline, signed-in profile autofill, and an authorization confirmation for security-review requests; authorization is validated server-side.
@@ -59,12 +62,13 @@ The authenticated client portal and admin experience are a separate later phase,
 - `src/components/site/SiteHeader.tsx` — simplified primary navigation, More menu, and project CTA.
 - `src/components/site/SiteFooter.tsx` — Work and Pricing destination labels.
 - `src/components/site/cards.tsx` — project-cover hover treatment and page-header eyebrow rendering.
-- `src/routes/index.tsx` — simplified homepage hero; transparent laptop cutout showing original artwork and independent BoardReady screenshots; Selected builds heading and cover grouping.
-- `src/styles.css` — laptop cutout layout, rounded BoardReady image frame, and reduced-motion behavior.
+- `src/routes/index.tsx` — simplified homepage hero with the supplied laptop and BoardReady phone images; Selected builds heading and cover grouping.
+- `src/styles.css` — laptop screen fit and hero layout.
 - `src/lib/seed.ts` — plain two-line hero headline and concise service description.
-- `public/media/hero-laptop.png` - supplied transparent laptop cutout, cleaned and composed with original screen artwork.
-- `public/media/hero-screen-art.svg` - editable source for the original abstract system-map screen artwork.
-- `public/media/boardready-homescreen.png` and `public/media/boardready-quiz.png` — real UI screenshots from the public BoardReady repository.
+- `public/media/hero-laptop-coffee.png` - user-supplied laptop image, copied unchanged.
+- `public/media/hero-boardready-phone.jpeg` - latest user-supplied BoardReady phone image, copied unchanged.
+- `public/media/hero-laptop.png` and `public/media/hero-screen-art.svg` - earlier laptop visual assets retained but no longer used in the hero.
+- `public/media/boardready-homescreen.png` and `public/media/boardready-quiz.png` — original phone screenshots from the public BoardReady repository, retained for later use.
 - `src/routes/contact.tsx` — project brief as the primary contact path with direct alternatives retained.
 - `src/routes/packages.tsx` — USD pricing and PKR-on-request clarification.
 - `src/styles.css` — conversation, menu, cover, and motion styles.
@@ -80,7 +84,7 @@ No dependency manifests or live-site data were changed. The generated setup SQL 
 - **Project brief as the main conversion:** collects enough information to respond while allowing guest access and keeping budget/timeline optional.
 - **USD publicly, PKR quote on request:** preserves the agreed international pricing presentation and local flexibility.
 - **Selected builds and explicit demo labels:** provides proof without implying unverified client relationships or outcomes.
-- **Plain hero headline and distinct visuals:** makes the offer immediately legible, keeps BoardReady outside the laptop, and avoids using a personal GitHub website screenshot on the laptop.
+- **User-supplied product visuals:** use the laptop and BoardReady phone images exactly as provided rather than composing or editing screenshot artwork.
 - **A distinctive scripted chat interaction, not a fake live chat:** gives the hero motion while staying honest until authentic bot material is reviewed.
 - **Authorization confirmation for security requests:** establishes a server-validated guardrail; it does not authorize or initiate testing by itself.
 - **Portal deferred:** keeps the current scope focused on public acquisition; authenticated portal workflows have not been reviewed in this phase.

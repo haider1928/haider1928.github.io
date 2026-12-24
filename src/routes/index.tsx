@@ -56,7 +56,7 @@ function Home() {
 
   return (
     <div ref={page}>
-      <section className="relative overflow-hidden border-b border-border">
+      <section className="relative overflow-hidden">
         <div className="hero-grid" aria-hidden />
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:min-h-[calc(100svh-4rem)] md:grid-cols-[0.9fr_1.1fr] md:gap-0 md:py-8">
           <div className="relative z-10">
@@ -79,25 +79,14 @@ function Home() {
             </div>
           </div>
           <figure
-            className="hero-showcase mx-auto w-full max-w-[42rem]"
+            className="hero-showcase mx-auto w-full"
             role="img"
-            aria-label="A laptop showing original abstract artwork, with BoardReady app screenshots shown separately"
+            aria-label="A laptop with a coffee shop storefront on screen alongside a BoardReady mobile screen"
           >
             <div className="hero-laptop">
-              <img className="hero-laptop__photo" src="/media/hero-laptop.png" alt="" />
+              <img className="hero-laptop__photo" src="/media/hero-laptop-coffee.png" alt="" />
             </div>
-            <div className="hero-boardready" aria-hidden="true">
-              <img
-                className="hero-boardready__shot hero-boardready__shot--first"
-                src="/media/boardready-homescreen.png"
-                alt=""
-              />
-              <img
-                className="hero-boardready__shot hero-boardready__shot--second"
-                src="/media/boardready-quiz.png"
-                alt=""
-              />
-            </div>
+            <img className="hero-boardready" src="/media/hero-boardready-phone.jpeg" alt="" />
           </figure>
         </div>
       </section>

@@ -35,9 +35,9 @@ Do not copy their words, layouts or assets.
 
 ## The idea: "Watch it work"
 
-A straight-on transparent laptop cutout is the hero frame, with original abstract system-map artwork on its screen - not a website from Haider's GitHub. BoardReady's real screenshots appear independently beside it, never on the laptop. As the visitor scrolls, the story progresses:
+Use the supplied laptop image as-is, with its coffee storefront already on screen, alongside the supplied BoardReady phone screenshot. Keep both files unchanged; only size and place the full images in the layout. As the visitor scrolls, the story progresses:
 
-1. **Build:** real BoardReady screenshots shown independently from the laptop; no recording is needed.
+1. **Build:** show the supplied BoardReady mobile interface; no recording is needed.
 2. **Automate:** a phone slides in beside it with the Instagram demo.
 3. **Break:** a recording of a test against Haider's own lab app, with a finding highlighted and then fixed.
 
@@ -55,8 +55,8 @@ None of the competitor homepages opened for this plan shows a security test.
 
 ## Haider supplies (put in `public/media/`)
 
-- The supplied straight-on laptop cutout already has a transparent background. Its sample dashboard was replaced with original abstract artwork; no website or screenshot from Haider's GitHub belongs on the laptop.
-- BoardReady screenshots: source them from [haider1928/BoardReady](https://github.com/haider1928/BoardReady), including [`images/homescreen.PNG`](https://github.com/haider1928/BoardReady/blob/main/images/homescreen.PNG) and [`images/quiz.PNG`](https://github.com/haider1928/BoardReady/blob/main/images/quiz.PNG). Show them independently from the laptop and animate between them if more than one is used.
+- Use the supplied laptop image (`hero-laptop-coffee.png`) unchanged; its screen already shows the coffee storefront.
+- Use the latest supplied BoardReady phone image (`hero-boardready-phone.jpeg`) unchanged. Additional source screenshots are available in [haider1928/BoardReady](https://github.com/haider1928/BoardReady).
 - A 10-second recording of the lab security test (no real targets, no secrets).
 - A good photo of yourself.
 - Real screenshots of 4 projects you are proud of.
@@ -67,7 +67,7 @@ Start each with: "Read SITE_PLAN.md and REDESIGN.md, check git status, and read 
 End each with: "Screenshot at 1366x650 and 390px, fix the weakest problem once, run typecheck and build, update REDESIGN.md, commit. Don't deploy."
 
 **1. Hero**
-"Redesign the first screen: nav, a 2-line headline, one sentence, one button, one link, and a transparent laptop cutout with original abstract artwork fitted accurately onto its screen. Do not use a website or screenshot from Haider's GitHub on the laptop. Show real BoardReady screenshots independently beside the laptop and animate between them if there is more than one. Remove the status pill, tags, chat panel and skills strip. Offer 3 headlines and use the plainest strong one."
+"Redesign the first screen: nav, a 2-line headline, one sentence, one button, one link, and the user-supplied laptop and BoardReady phone images. Keep both image files unchanged; only size and place them in the layout. Remove the status pill, tags, chat panel and skills strip. Offer 3 headlines and use the plainest strong one."
 
 **2. Scroll story**
 "Build the three-chapter pinned laptop story under the hero. Each chapter: a 3-word title, one sentence, one link. Transitions should be smooth and reversible."

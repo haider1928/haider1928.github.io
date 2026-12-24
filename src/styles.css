@@ -218,11 +218,10 @@ h1 {
 }
 
 .hero-showcase {
+  position: relative;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(6.25rem, 22%, 9rem);
-  align-items: end;
-  gap: clamp(0.5rem, 2vw, 1.25rem);
+  width: 100%;
+  max-width: 30.75rem;
 }
 .hero-laptop {
   position: relative;
@@ -235,55 +234,20 @@ h1 {
   height: auto;
 }
 .hero-boardready {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 361 / 751;
-  margin-bottom: 4%;
-  overflow: hidden;
-  border-radius: clamp(1.1rem, 6vw, 1.8rem);
+  position: absolute;
+  z-index: 2;
+  right: 1%;
+  bottom: 6%;
+  display: block;
+  width: clamp(5.25rem, 20%, 7.5rem);
+  height: auto;
   filter: drop-shadow(0 16px 24px rgb(5 10 18 / 22%));
 }
-.hero-boardready::after {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border: 2px solid rgb(226 233 237 / 78%);
-  border-radius: inherit;
-  content: "";
-  pointer-events: none;
-}
-.hero-boardready__shot {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.hero-boardready__shot--first {
-  animation: boardready-screens 12s ease-in-out infinite;
-}
-.hero-boardready__shot--second {
-  animation: boardready-screens 12s ease-in-out -6s infinite;
-}
-@keyframes boardready-screens {
-  0%,
-  42% {
-    opacity: 1;
+
+@media (max-width: 767px) {
+  .hero-showcase {
+    max-width: 18.75rem;
   }
-  50%,
-  92% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-.hero-device__frame {
-  position: relative;
-  z-index: 2;
-  display: block;
-  width: 100%;
-  height: auto;
 }
 
 /* Rows: the rule is drawn as the row scrolls in; the title slides on hover */
@@ -388,14 +352,6 @@ h1 {
   .row::before,
   .fill {
     animation: none;
-  }
-  .hero-boardready__shot--first {
-    animation: none;
-    opacity: 1;
-  }
-  .hero-boardready__shot--second {
-    animation: none;
-    opacity: 0;
   }
   .press:active {
     scale: none;
