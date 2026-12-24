@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fieldnote Studio — Booking desk demo</title>
+    <style>
+      :root { color-scheme: light; --ink:#242820; --muted:#778076; --paper:#f6f7f2; --card:#fff; --line:#e4e8df; --green:#4b6c4a; --soft:#eaf0e5; }
+      * { box-sizing:border-box; }
+      body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 "Segoe UI",sans-serif; }
+      .demo { padding:9px 5%; background:#25372b; color:#e7f0e2; text-align:center; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+      .layout { display:grid; grid-template-columns:220px 1fr; min-height:calc(100vh - 34px); }
+      aside { padding:30px 20px; border-right:1px solid var(--line); background:#fbfcf8; }
+      .brand { margin:0 0 34px; font:700 23px/1 Georgia,serif; letter-spacing:-.05em; }
+      .brand span { color:var(--green); }
+      .nav-label { margin:22px 0 8px; color:#9aa194; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+      .nav-item { display:block; padding:10px 12px; border-radius:5px; color:#626a60; font-size:13px; }
+      .nav-item.active { background:var(--soft); color:var(--green); font-weight:700; }
+      main { min-width:0; padding:34px 5.2%; }
+      .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:30px; }
+      .top p { margin:0; color:var(--muted); font-size:12px; }
+      .avatar { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#e9dfd0; color:#624b36; font-weight:700; }
+      .heading { display:flex; align-items:end; justify-content:space-between; margin-bottom:22px; }
+      .eyebrow { margin:0 0 7px; color:var(--green); font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; }
+      h1 { margin:0; font:700 34px/1.1 Georgia,serif; letter-spacing:-.04em; }
+      .date { color:var(--muted); font-size:12px; }
+      .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px; }
+      .summary article,.panel { border:1px solid var(--line); border-radius:7px; background:var(--card); }
+      .summary article { padding:17px 18px; }
+      .summary span { color:var(--muted); font-size:12px; }
+      .summary strong { display:block; margin-top:8px; font:700 22px/1 Georgia,serif; }
+      .summary small { display:block; margin-top:7px; color:var(--green); font-size:11px; }
+      .columns { display:grid; grid-template-columns:1.55fr .85fr; gap:16px; }
+      .panel { padding:18px; }
+      .panel-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+      h2 { margin:0; font:700 19px/1.1 Georgia,serif; letter-spacing:-.03em; }
+      .panel-head a { color:var(--green); font-size:11px; font-weight:700; }
+      .booking { display:grid; grid-template-columns:55px 1fr auto; align-items:center; gap:12px; padding:14px 0; border-top:1px solid var(--line); }
+      .time { color:var(--green); font-size:12px; font-weight:700; }
+      .person { display:flex; align-items:center; gap:10px; }
+      .person i { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#efe5d8; color:#795b3f; font-size:11px; font-style:normal; font-weight:700; }
+      .person strong { display:block; font-size:12px; }
+      .person small { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+      .status { padding:5px 8px; border-radius:99px; background:var(--soft); color:var(--green); font-size:10px; font-weight:700; }
+      .status.pending { background:#f7efdf; color:#9b6b28; }
+      .request { padding:14px 0; border-top:1px solid var(--line); }
+      .request:first-of-type { border:0; }
+      .request strong { display:block; font-size:12px; }
+      .request p { margin:5px 0 9px; color:var(--muted); font-size:10px; }
+      .request button { padding:6px 9px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--green); font-size:10px; font-weight:700; }
+      @media(max-width:760px) { .layout{grid-template-columns:1fr} aside{display:none} main{padding:24px 5%} .columns{grid-template-columns:1fr} .summary{grid-template-columns:1fr} }
+    </style>
+  </head>
+  <body>
+    <div class="demo">Demo dashboard · sample bookings only</div>
+    <div class="layout">
+      <aside>
+        <p class="brand">fieldnote<span>.</span></p>
+        <a class="nav-item active" href="#today">Today</a><a class="nav-item" href="#today">Calendar</a><a class="nav-item" href="#requests">Requests</a>
+        <p class="nav-label">Manage</p><a class="nav-item" href="#today">Services</a><a class="nav-item" href="#today">Clients</a><a class="nav-item" href="#today">Settings</a>
+      </aside>
+      <main id="today">
+        <div class="top"><p>Monday, 14 October</p><div class="avatar" aria-label="Studio owner">F</div></div>
+        <div class="heading"><div><p class="eyebrow">Your day, at a glance</p><h1>Good morning, Fieldnote.</h1></div><span class="date">Booking desk</span></div>
+        <section class="summary" aria-label="Today's demo summary">
+          <article><span>Appointments today</span><strong>4</strong><small>Two sessions before lunch</small></article>
+          <article><span>Waiting for approval</span><strong>3</strong><small>Review when you have a moment</small></article>
+          <article><span>Next booking</span><strong>10:30 am</strong><small>Consultation · 45 minutes</small></article>
+        </section>
+        <div class="columns">
+          <section class="panel"><div class="panel-head"><h2>Today’s schedule</h2><a href="#today">Open calendar →</a></div>
+            <div class="booking"><span class="time">9:00 am</span><div class="person"><i>MR</i><div><strong>Maya R.</strong><small>Design consultation · 30 min</small></div></div><span class="status">Confirmed</span></div>
+            <div class="booking"><span class="time">10:30 am</span><div class="person"><i>NK</i><div><strong>Noah K.</strong><small>First visit · 45 min</small></div></div><span class="status">Confirmed</span></div>
+            <div class="booking"><span class="time">1:00 pm</span><div class="person"><i>SA</i><div><strong>Sofia A.</strong><small>Follow-up · 30 min</small></div></div><span class="status pending">Requested</span></div>
+            <div class="booking"><span class="time">3:15 pm</span><div class="person"><i>JL</i><div><strong>Jamie L.</strong><small>Project review · 45 min</small></div></div><span class="status">Confirmed</span></div>
+          </section>
+          <section class="panel" id="requests"><div class="panel-head"><h2>New requests</h2><a href="#requests">View all →</a></div>
+            <div class="request"><strong>Aria P. · Intro call</strong><p>Thursday afternoon · sent just now</p><button type="button">Review request</button></div>
+            <div class="request"><strong>Sam T. · Studio session</strong><p>Friday morning · sent 18 min ago</p><button type="button">Review request</button></div>
+            <div class="request"><strong>Lee W. · Follow-up</strong><p>Next week · sent yesterday</p><button type="button">Review request</button></div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script>
+      document.querySelectorAll(".request button").forEach((button) => {
+        button.addEventListener("click", () => {
+          button.textContent = "Reviewed";
+          button.disabled = true;
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -255,7 +255,7 @@ h1 {
 .hero-boardready {
   position: absolute;
   z-index: 2;
-  right: -9%;
+  right: -18%;
   bottom: 5%;
   display: block;
   width: clamp(7rem, 27%, 10.125rem);
@@ -266,10 +266,10 @@ h1 {
 @media (max-width: 767px) {
   .hero-showcase {
     max-width: 18.75rem;
-    padding-bottom: clamp(1.75rem, 4vw, 3rem);
+    padding-bottom: clamp(5rem, 18vw, 6rem);
   }
   .hero-boardready {
-    right: 1%;
+    right: -11%;
     bottom: 0;
   }
 }
@@ -1522,5 +1522,240 @@ h1 {
   }
   .chat-demo__typing span {
     animation: none;
+  }
+}
+
+.scroll-story {
+  position: relative;
+  overflow: hidden;
+  background: #15181d;
+  color: #f3f2ec;
+}
+.scroll-story__pin {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+}
+.scroll-story__scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(17rem, 0.72fr) minmax(0, 1.28fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  max-width: 1440px;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 4.5rem max(5vw, calc((100vw - 1200px) / 2));
+  opacity: 1;
+  visibility: visible;
+}
+.scroll-story--pinned .scroll-story__pin {
+  display: block;
+}
+.scroll-story--pinned .scroll-story__scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.scroll-story--pinned .scroll-story__scene:first-child {
+  opacity: 1;
+  visibility: visible;
+}
+.scroll-story__copy {
+  position: relative;
+  z-index: 2;
+}
+.scroll-story__kicker {
+  margin: 0 0 1.2rem;
+  color: #c2f266;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+.scroll-story__copy h2 {
+  max-width: 10ch;
+  margin: 0;
+  font-size: clamp(3rem, 5.7vw, 5.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+}
+.scroll-story__sentence {
+  max-width: 25rem;
+  margin: 1.25rem 0 1.5rem;
+  color: rgb(243 242 236 / 72%);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+.scroll-story__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #c2f266;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgb(194 242 102 / 42%);
+  text-underline-offset: 0.25rem;
+}
+.scroll-story__devices {
+  position: relative;
+  width: min(100%, 760px, calc((100svh - 9rem) * 0.899));
+  margin-left: auto;
+}
+.scroll-story__laptop {
+  position: relative;
+  filter: drop-shadow(0 22px 26px rgb(3 5 8 / 16%));
+}
+.scroll-story__laptop-body {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scroll-story__screen {
+  position: absolute;
+  top: 21.3%;
+  left: 23.25%;
+  z-index: 1;
+  display: block;
+  width: 71.1%;
+  height: 38.6%;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 7.8%, 100% 100%, 0 100%);
+}
+.scroll-story__screen-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.scroll-story__screen-image--build {
+  height: auto;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.scroll-story__screen--finding,
+.scroll-story__screen--fixed {
+  z-index: 2;
+}
+.scroll-story__boardready {
+  position: absolute;
+  right: -1%;
+  bottom: 4%;
+  z-index: 3;
+  width: 18%;
+  min-width: 7rem;
+  max-width: 9.5rem;
+  height: auto;
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 22%));
+}
+.scroll-story__phone {
+  position: absolute;
+  right: -1%;
+  bottom: 5%;
+  z-index: 3;
+  width: 19%;
+  min-width: 7.5rem;
+  max-width: 9.5rem;
+  aspect-ratio: 0.475;
+  overflow: hidden;
+  padding: 0.25rem;
+  border: 2px solid #383a40;
+  border-radius: 1.7rem;
+  background: #101114;
+  box-shadow: 0 16px 30px rgb(0 0 0 / 30%);
+}
+.scroll-story__phone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.35rem;
+  object-fit: cover;
+  object-position: top;
+}
+.scroll-story__mobile-fixed {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .scroll-story {
+    overflow: hidden;
+  }
+  .scroll-story__pin {
+    display: grid;
+    gap: 0;
+    min-height: 0;
+  }
+  .scroll-story__scene {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    min-height: 0;
+    padding: 4.5rem 1.25rem;
+    opacity: 1;
+    visibility: visible;
+  }
+  .scroll-story__copy h2 {
+    max-width: 11ch;
+    font-size: clamp(2.7rem, 10vw, 3.5rem);
+  }
+  .scroll-story__sentence {
+    margin: 1rem 0 1.15rem;
+    font-size: 0.98rem;
+  }
+  .scroll-story__devices {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .scroll-story__boardready {
+    right: 0;
+    bottom: 3%;
+    width: 22%;
+    min-width: 5.5rem;
+    max-width: 7rem;
+  }
+  .scroll-story__phone {
+    right: 0;
+    bottom: 4%;
+    width: 23%;
+    min-width: 6rem;
+    max-width: 7.25rem;
+    padding: 0.18rem;
+    border-radius: 1.15rem;
+  }
+  .scroll-story__phone img {
+    border-radius: 0.9rem;
+  }
+  .scroll-story__screen--finding {
+    position: relative;
+    top: auto;
+    left: auto;
+    z-index: 1;
+    width: 100%;
+    height: auto;
+    margin-top: 0.75rem;
+    overflow: visible;
+    clip-path: none;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 0.5rem;
+    box-shadow: 0 12px 28px rgb(0 0 0 / 24%);
+  }
+  .scroll-story__screen--finding .scroll-story__screen-image {
+    height: auto;
+    object-fit: contain;
+  }
+  .scroll-story__screen--fixed {
+    display: none;
+  }
+  .scroll-story__mobile-fixed {
+    display: block;
+    width: 100%;
+    margin-top: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 0.5rem;
+    box-shadow: 0 12px 28px rgb(0 0 0 / 24%);
   }
 }

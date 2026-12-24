@@ -9,6 +9,7 @@ import { ProjectArt } from "@/components/site/ProjectArt";
 import { useHomeMotion } from "@/components/site/useHomeMotion";
 import { OfferCard, Screenshots, ServiceCard } from "@/components/site/cards";
 import { offerAccent } from "@/lib/palette";
+import { ScrollStory } from "@/components/site/ScrollStory";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -91,14 +92,12 @@ function Home() {
                 aria-hidden="true"
               />
             </div>
-            <img
-              className="hero-boardready"
-              src="/media/hero-boardready-phone-cutout.png"
-              alt=""
-            />
+            <img className="hero-boardready" src="/media/hero-boardready-phone-cutout.png" alt="" />
           </figure>
         </div>
       </section>
+
+      <ScrollStory />
 
       <Showcase />
 

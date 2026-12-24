@@ -12,6 +12,10 @@ Three headlines were considered: “I build software that works.”, “I build 
 
 The hero is limited to the navigation, two-line headline, one sentence, one primary action, one work link, and product proof. It uses the user-supplied laptop image, a real Roast & Bean demo-page screenshot fitted to its display, and a rounded transparent cutout derived from the supplied BoardReady phone screenshot. The original source images remain unchanged. `ChatDemo.tsx` remains in the project for Session 3.
 
+## Session 2 — Scroll story
+
+Added a three-chapter, desktop-pinned GSAP ScrollTrigger sequence directly after the hero. Build scrolls a full-page Roast & Bean screenshot within the laptop display, Automate shows a sample booking desk and static social inbox, and Break transitions a local security-demo screenshot from one finding to its fixed state. Every chapter has a three-word title, one sentence, one link, and clearly labeled demo data. The same laptop image is used throughout; mobile and reduced-motion layouts stack the chapters without pinning.
+
 ## Six-point plan
 
 1. **Strengthen the positioning and hero.** Lead with clear, credible value for international buyers and make the three service lanes easy to understand. The hero pairs the user-supplied laptop image with the latest supplied BoardReady phone image.
@@ -43,6 +47,9 @@ The authenticated client portal and admin experience are a separate later phase,
 - Built an interactive, clearly labeled Roast & Bean storefront demo with sample coffee products and a non-checkout cart interaction; captured its desktop page for the laptop display.
 - Fit the storefront screenshot to the laptop's screen area and enlarged the BoardReady phone while keeping its source JPEG intact and the derived PNG's outside pixels transparent.
 - Captured and reviewed the hero at 1366×650 and 390×844; verified the 390px document has no horizontal overflow.
+- Shifted the hero phone clear of the main screen content at desktop and mobile sizes while keeping it fully in-frame on mobile.
+- Added the pinned Build / Automate / Break story, full-page storefront scroll, sample booking dashboard, static scripted chat, and local-only security finding/fix.
+- Added real screenshots of the local demo pages to the laptop and phone displays; no external site is tested.
 
 ### Partly done
 
@@ -67,13 +74,17 @@ The authenticated client portal and admin experience are a separate later phase,
 - `src/components/site/SiteFooter.tsx` — Work and Pricing destination labels.
 - `src/components/site/cards.tsx` — project-cover hover treatment and page-header eyebrow rendering.
 - `src/routes/index.tsx` — simplified homepage hero with the supplied laptop and BoardReady phone images; Selected builds heading and cover grouping.
-- `src/styles.css` — laptop screen fit and hero layout.
+- `src/components/site/ScrollStory.tsx` — three responsive demo chapters with reversible desktop ScrollTrigger motion.
+- `src/styles.css` — hero composition, laptop screen fit, story pinning and scroll viewport, device layout, mobile stacking, and reduced-motion behavior.
 - `src/lib/seed.ts` — plain two-line hero headline and concise service description.
 - `public/media/hero-laptop-coffee.png` - user-supplied laptop image, copied unchanged.
 - `public/media/hero-boardready-phone.jpeg` - latest user-supplied BoardReady phone image, copied unchanged.
 - `public/media/hero-boardready-phone-cutout.png` — rounded transparent cutout derived from the unchanged BoardReady source JPEG.
 - `public/media/roast-bean-screen.png` — desktop screenshot of the interactive Roast & Bean demo page.
+- `public/media/roast-bean-fullpage.png` — full-page screenshot that scrolls inside the story laptop display.
+- `public/media/bookings-dashboard.png`, `public/media/social-inbox-screen.png`, `public/media/security-finding.png`, and `public/media/security-fixed.png` — screenshots of the labeled local demos.
 - `public/demos/roast-bean.html` — local, labeled storefront demo with sample products and a disabled checkout.
+- `public/demos/bookings-dashboard.html`, `public/demos/social-inbox.html`, and `public/demos/security-lab.html` — local sample dashboard, static scripted chat, and a test fixture that never contacts an external site.
 - Roast & Bean photos are from Unsplash under the [Unsplash License](https://unsplash.com/license): [photo 1498804103079-a6351b050096](https://images.unsplash.com/photo-1498804103079-a6351b050096), [photo 1559056199-641a0ac8b55e](https://images.unsplash.com/photo-1559056199-641a0ac8b55e), [photo 1447933601403-0c6688de566e](https://images.unsplash.com/photo-1447933601403-0c6688de566e), and [photo 1511920170033-f8396924c348](https://images.unsplash.com/photo-1511920170033-f8396924c348).
 - `public/media/hero-laptop.png` and `public/media/hero-screen-art.svg` - earlier laptop visual assets retained but no longer used in the hero.
 - `public/media/boardready-homescreen.png` and `public/media/boardready-quiz.png` — original phone screenshots from the public BoardReady repository, retained for later use.
@@ -102,14 +113,16 @@ No dependency manifests or live-site data were changed. The generated setup SQL 
 
 - `bun run typecheck` — passed on the current worktree.
 - `bun run build` — passed; emitted existing route-export and `vite-tsconfig-paths` optimization/configuration notices.
-- The hero was captured at 1366x650 and 390x844; the mobile document width remains 390px.
+- Chromium screenshots at 1366x650 and 390x844 were reviewed; mobile `scrollWidth` remains 390px.
+- Desktop scroll positions verified Build → Automate → Verify/fixed, then reversed back to Automate. Mobile and reduced-motion modes show all chapters without pinning.
+- Roast & Bean cart, booking request review, static chat state, and the local finding/fix flow were checked without contacting an external target.
 - The Roast & Bean demo's Add to bag interaction was exercised locally; checkout remains disabled.
 - Focused submission tests — passed (5 tests), including the security authorization requirement.
 - Changed-file ESLint — passed with a fast-refresh warning in `src/components/site/cards.tsx`.
 - `git diff --check` — passed.
 - Full Vitest suite — did not complete: default fork workers timed out; a single-thread attempt also ran too long and was stopped.
 - Full repository lint — not clean because of existing formatting errors under `oldgraphics`; changed files were linted directly.
-- Browser visual verification — not completed; the attempted local preview did not become reachable at that time.
+- Browser visual verification — completed against the local preview at the requested desktop and mobile viewports.
 
 ## Still needed from Haider
 

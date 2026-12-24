@@ -119,6 +119,15 @@
         cursor: pointer;
       }
       .note { padding: 11px 7.3% 16px; color: var(--muted); font-size: 10px; }
+      .process { display: grid; grid-template-columns: .72fr 1.28fr; gap: 48px; padding: 58px 7.3% 62px; background: #34291f; color: #f7f3eb; }
+      .process .eyebrow { color: #d7a06e; }
+      .process-intro h2 { max-width: 10ch; font-size: 38px; line-height: 1; }
+      .process-intro > p:last-child { max-width: 290px; color: #d6c9bb; font-size: 13px; line-height: 1.6; }
+      .process-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-self: center; }
+      .process-steps article { border-top: 1px solid rgb(247 243 235 / 28%); padding-top: 14px; }
+      .process-steps span { color: #d7a06e; font: 700 11px/1 "Segoe UI", sans-serif; letter-spacing: .12em; }
+      .process-steps h3 { margin: 20px 0 8px; font: 700 18px/1.1 Georgia, serif; }
+      .process-steps p { margin: 0; color: #d6c9bb; font-size: 11px; line-height: 1.5; }
       @media (max-width: 700px) {
         .topline { height: 68px; padding: 0 5%; }
         nav { display: none; }
@@ -127,6 +136,9 @@
         .hero-photo { min-height: 220px; }
         .catalog { padding: 24px 5%; }
         .products { grid-template-columns: 1fr; }
+        .process { grid-template-columns: 1fr; gap: 24px; padding: 40px 5%; }
+        .process-steps { grid-template-columns: 1fr; gap: 22px; }
+        .process-steps h3 { margin-top: 12px; }
       }
     </style>
   </head>
@@ -136,7 +148,7 @@
       <a class="brand" href="#top" aria-label="Roast and Bean home">roast <em>&</em> bean</a>
       <nav aria-label="Main navigation">
         <a href="#coffee">Coffee</a>
-        <a href="#coffee">Our process</a>
+        <a href="#process">Our process</a>
         <a href="#coffee">Our story</a>
       </nav>
       <div class="bag" aria-live="polite">Your bag <strong id="bag-count">0</strong></div>
@@ -171,7 +183,19 @@
           </article>
         </div>
       </section>
-      <div class="note">A design and shopping-flow demo. Checkout is disabled; no orders are processed.</div>
+      <section class="process" id="process" aria-labelledby="process-title">
+        <div class="process-intro">
+          <p class="eyebrow">From farm to filter</p>
+          <h2 id="process-title">Small batches, no shortcuts.</h2>
+          <p>Good coffee, handled with care from its origin to the last pour.</p>
+        </div>
+        <div class="process-steps">
+          <article><span>01</span><h3>Know the origin</h3><p>Seasonal lots chosen for clear, expressive flavor.</p></article>
+          <article><span>02</span><h3>Roast in small runs</h3><p>Each batch is dialled in to honor its character.</p></article>
+          <article><span>03</span><h3>Brew your way</h3><p>Freshly packed whole beans, ready for your ritual.</p></article>
+        </div>
+      </section>
+      <footer class="note">A design and shopping-flow demo. Checkout is disabled; no orders are processed.</footer>
     </main>
     <script>
       let count = 0;

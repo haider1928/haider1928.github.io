@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Social inbox — scripted demo</title>
+    <style>
+      :root { color-scheme:light; --ink:#24252b; --muted:#777985; --line:#ececf1; --purple:#7b55c7; --bubble:#f1f0f5; }
+      * { box-sizing:border-box; }
+      body { width:100%; min-width:0; min-height:100vh; margin:0; overflow-x:hidden; background:#fff; color:var(--ink); font:14px/1.45 "Segoe UI",sans-serif; }
+      .demo { padding:7px 12px; background:#29252f; color:#f8f6fa; text-align:center; font-size:9px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+      header { display:flex; align-items:center; justify-content:space-between; height:56px; padding:0 16px; border-bottom:1px solid var(--line); }
+      .brand { font-size:15px; font-weight:700; letter-spacing:-.03em; }
+      .brand span { color:var(--purple); }
+      .status { color:var(--muted); font-size:10px; }
+      .chat-head { display:flex; align-items:center; gap:11px; padding:15px 16px; border-bottom:1px solid var(--line); }
+      .avatar { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:linear-gradient(145deg,#f7d8c1,#d6c6ef); color:#51405f; font-size:12px; font-weight:700; }
+      .chat-head strong { display:block; font-size:12px; }
+      .chat-head small { color:#71846b; font-size:10px; }
+      .chat-head small::before { display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#6caa78; content:""; }
+      .conversation { display:flex; flex-direction:column; gap:13px; width:100%; min-width:0; overflow:hidden; padding:19px 15px 15px; }
+      .day { align-self:center; color:#999ba5; font-size:9px; }
+      .message { width:fit-content; min-width:0; max-width:76%; padding:10px 12px; overflow-wrap:anywhere; border-radius:15px; font-size:12px; line-height:1.4; }
+      .incoming { align-self:flex-start; border-bottom-left-radius:5px; background:var(--bubble); }
+      .outgoing { align-self:flex-end; margin-left:auto; border-bottom-right-radius:5px; background:var(--purple); color:white; }
+      .stamp { margin-top:-9px; color:#9b9ca5; font-size:8px; }
+      .stamp.right { align-self:flex-end; }
+      .quick-reply { align-self:flex-end; padding:7px 10px; border:1px solid #d5c8ec; border-radius:99px; color:#6b48b2; font-size:10px; font-weight:600; }
+      .composer { position:fixed; right:0; bottom:0; left:0; display:flex; align-items:center; gap:8px; width:100%; min-height:63px; padding:10px 12px; border-top:1px solid var(--line); background:white; }
+      .composer .input { flex:1; min-width:0; overflow:hidden; padding:10px 13px; border:1px solid var(--line); border-radius:99px; color:#a0a1aa; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+      .send { display:grid; flex:0 0 34px; place-items:center; width:34px; height:34px; border:0; border-radius:50%; background:var(--purple); color:white; font-size:15px; }
+      .send:disabled { opacity:.55; }
+      footer { position:fixed; bottom:65px; left:0; width:100%; color:#aaaab1; text-align:center; font-size:8px; }
+    </style>
+  </head>
+  <body>
+    <div class="demo">Demo · scripted conversation · not connected</div>
+    <header><span class="brand">social<span>desk</span></span><span class="status">Inbox</span></header>
+    <main>
+      <div class="chat-head"><div class="avatar">MR</div><div><strong>Maya R.</strong><small>Active now</small></div></div>
+      <section class="conversation" aria-label="Sample conversation">
+        <span class="day">TODAY, 10:14 AM</span>
+        <div class="message incoming">Hi! Do you have space for two this Friday?</div>
+        <span class="stamp">10:14 AM</span>
+        <div class="message outgoing">I can check. What time works for you?</div>
+        <span class="stamp right">Seen · 10:15 AM</span>
+        <div class="message incoming">Around 6:30 would be lovely.</div>
+        <span class="stamp">10:16 AM</span>
+        <div class="message outgoing">One moment, I’ll check the calendar.</div>
+        <span class="stamp right">10:16 AM</span>
+        <span class="day">SUGGESTED TIMES</span>
+        <span class="quick-reply">6:00 pm</span>
+        <span class="quick-reply">6:30 pm</span>
+        <div class="message outgoing">6:30 is open. Shall I hold it?</div>
+      </section>
+    </main>
+    <footer>Scripted demo · sample messages only</footer>
+    <div class="composer"><span class="input">Write a reply…</span><button class="send" type="button" aria-label="Send demo reply" disabled>↑</button></div>
+  </body>
+</html>

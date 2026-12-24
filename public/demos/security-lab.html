@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northstar Booking Lab — local security demo</title>
+    <style>
+      :root { color-scheme:light; --ink:#242832; --muted:#737b89; --line:#e4e7ed; --paper:#f5f6f8; --card:#fff; --navy:#283550; --blue:#4769a8; --red:#ac5147; --green:#477454; }
+      * { box-sizing:border-box; }
+      body { margin:0; background:var(--paper); color:var(--ink); font:13px/1.45 "Segoe UI",sans-serif; }
+      .demo { padding:8px; background:#253044; color:#edf1f8; text-align:center; font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; }
+      header { display:flex; align-items:center; justify-content:space-between; height:62px; padding:0 6%; border-bottom:1px solid var(--line); background:white; }
+      .brand { font:700 19px/1 Georgia,serif; letter-spacing:-.04em; }
+      .brand span { color:var(--blue); }
+      .local { color:var(--muted); font:10px/1.2 Consolas,monospace; }
+      main { max-width:1100px; margin:34px auto; padding:0 26px; }
+      .crumb { color:var(--muted); font-size:11px; }
+      .title { display:flex; align-items:center; justify-content:space-between; margin:13px 0 23px; }
+      .title p { margin:0 0 5px; color:var(--blue); font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; }
+      h1 { margin:0; font:700 31px/1.08 Georgia,serif; letter-spacing:-.04em; }
+      .scope { padding:7px 10px; border:1px solid #d6deed; border-radius:4px; background:#f6f8fc; color:var(--blue); font-size:10px; font-weight:700; }
+      .columns { display:grid; grid-template-columns:.9fr 1.1fr; gap:18px; }
+      .panel { overflow:hidden; border:1px solid var(--line); border-radius:7px; background:var(--card); }
+      .panel-head { display:flex; align-items:center; justify-content:space-between; padding:15px 17px; border-bottom:1px solid var(--line); }
+      h2 { margin:0; font-size:13px; }
+      .panel-head small { color:var(--muted); font-size:10px; }
+      .app { padding:20px; }
+      .app-card { padding:17px; border:1px solid var(--line); border-radius:6px; background:#fbfbfd; }
+      .app-card label { display:block; margin-bottom:8px; color:var(--muted); font-size:10px; font-weight:700; }
+      .app-card strong { display:block; font:700 20px/1.1 Georgia,serif; }
+      .app-card p { margin:8px 0 15px; color:var(--muted); font-size:11px; }
+      .app-card button { padding:9px 13px; border:0; border-radius:4px; background:var(--navy); color:white; font-size:10px; font-weight:700; }
+      .app-foot { display:flex; justify-content:space-between; margin-top:14px; color:var(--muted); font-size:10px; }
+      .finding { margin:16px; padding:14px; border:1px solid #f0d7d2; border-left:3px solid var(--red); border-radius:5px; background:#fffaf9; }
+      .finding.fixed { border-color:#d6e5d8; border-left-color:var(--green); background:#f8fcf8; }
+      .finding .state { display:inline-block; margin-bottom:8px; color:var(--red); font-size:9px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+      .finding.fixed .state { color:var(--green); }
+      .finding strong { display:block; font-size:13px; }
+      .finding p { margin:7px 0 0; color:#656d7a; font-size:11px; }
+      .code { margin:0 16px 14px; padding:12px; border-radius:4px; background:#252c38; color:#e4e8f1; font:10px/1.7 Consolas,monospace; }
+      .code .old { color:#f2a59a; }
+      .code .new { color:#a5d2a7; }
+      .controls { display:flex; gap:8px; padding:0 16px 16px; }
+      .controls button { min-height:33px; padding:0 12px; border:1px solid var(--line); border-radius:4px; background:white; color:var(--ink); font-size:10px; font-weight:700; }
+      .controls button.primary { border-color:var(--navy); background:var(--navy); color:white; }
+      .result { min-height:32px; padding:0 16px 12px; color:var(--muted); font-size:10px; }
+      .result.pass { color:var(--green); font-weight:700; }
+      .result.fail { color:var(--red); font-weight:700; }
+      .footnote { margin-top:12px; color:var(--muted); font-size:10px; }
+      @media(max-width:720px) { main{margin:22px auto;padding:0 16px}.columns{grid-template-columns:1fr}.title{align-items:flex-start;gap:12px}h1{font-size:26px} }
+    </style>
+  </head>
+  <body>
+    <div class="demo">Demo · local test fixture · no external target</div>
+    <header><span class="brand">northstar<span>.</span> bookings</span><span class="local">127.0.0.1 · test environment</span></header>
+    <main>
+      <div class="crumb">Security review / Local booking app</div>
+      <div class="title"><div><p>Authorized local test</p><h1>Invite link check</h1></div><span class="scope">Scope: this demo only</span></div>
+      <div class="columns">
+        <section class="panel">
+          <div class="panel-head"><h2>App under test</h2><small>Northstar Booking · demo</small></div>
+          <div class="app">
+            <div class="app-card"><label>YOUR NEXT SESSION</label><strong>Project consultation</strong><p>Thursday · 2:30 pm · 30 minutes</p><button type="button">Copy invite link</button></div>
+            <div class="app-foot"><span>Invite links</span><span id="app-policy">Destination is not checked</span></div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>Local test result</h2><small>One check · one result</small></div>
+          <div class="finding" id="finding"><span class="state" id="state">Finding · open</span><strong>Invite accepts an untrusted destination</strong><p>The local invite handler does not restrict its next-page value to a path inside the app.</p></div>
+          <div class="code" aria-label="Demo code before and after">
+            <div class="old" id="old-code">- return next || "/today";</div>
+            <div class="new" id="new-code" hidden>+ allow only same-origin paths</div>
+            <div id="test-case">test input: //outside.invalid/away</div>
+          </div>
+          <div class="controls"><button class="primary" id="run" type="button">Run local check</button><button id="fix" type="button">Apply fix</button></div>
+          <div class="result" id="result" role="status">Ready to test this local fixture.</div>
+        </section>
+      </div>
+      <p class="footnote">No external site is contacted. The sample destination is checked as data in this page only.</p>
+    </main>
+    <script>
+      const finding = document.querySelector("#finding");
+      const state = document.querySelector("#state");
+      const policy = document.querySelector("#app-policy");
+      const result = document.querySelector("#result");
+      const oldCode = document.querySelector("#old-code");
+      const newCode = document.querySelector("#new-code");
+      const stateParam = new URLSearchParams(location.search).get("state");
+      let fixed = stateParam === "fixed" || stateParam === "verified";
+      const testDestination = "//outside.invalid/away";
+      function isAllowedDestination(value) {
+        return fixed ? value.startsWith("/") && !value.startsWith("//") : value.length > 0;
+      }
+      function render() {
+        finding.classList.toggle("fixed", fixed);
+        state.textContent = fixed ? "Resolved · fixed" : "Finding · open";
+        policy.textContent = fixed ? "Same-origin paths only" : "Destination is not checked";
+        oldCode.hidden = fixed;
+        newCode.hidden = !fixed;
+        result.className = "result";
+        result.textContent = fixed ? "Fix applied. Run the local check to verify." : "Ready to test this local fixture.";
+      }
+      function runLocalCheck() {
+        const allowed = isAllowedDestination(testDestination);
+        result.className = "result " + (allowed ? "fail" : "pass");
+        result.textContent = allowed ? "FINDING · untrusted destination is accepted by the local app." : "PASS · untrusted destination rejected by the local app.";
+      }
+      document.querySelector("#run").addEventListener("click", runLocalCheck);
+      document.querySelector("#fix").addEventListener("click", () => { fixed = true; render(); });
+      render();
+      if (stateParam === "verified") runLocalCheck();
+    </script>
+  </body>
+</html>
